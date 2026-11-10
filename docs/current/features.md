@@ -4378,11 +4378,13 @@ previewed as a dashed edge), `x` the disconnect list (`Disconnect from
 <stage>`, its inputs in port order), `a` the kind list (`Add stage`) then a
 name field (`Name the <kind>`), `d` asks `Delete <stage> and its <n> edges?
 y/n` on the bar, `.` opens the action menu (`Run from here`, `Run all`,
-`Publish`, `Open stage`, `Connect…`, `Disconnect…`, `Add stage…`, `Delete
-stage`, each carrying the reason it cannot be picked now; `⋯` opens the
-same one) and `enter` is the shell's own `config::calibration`, which opens
-the Calibration stages dialog at the cursor's stage's Edit screen (see
-Editing). `escape` peels: a live port drag, an armed question (answered
+`Publish`, `Seed…`, `Open stage`, `Connect…`, `Disconnect…`, `Add stage…`,
+`Delete stage`, each carrying the reason it cannot be picked now; `⋯`
+opens the same one) and `enter` is the shell's own `config::calibration`,
+which the shell offers to the focused tile before it opens anything: on a
+`kalman_fit` of the live pipeline the tile takes it and opens the fit view
+(see Fit view); on any other stage the shell opens the Calibration stages
+dialog at the cursor's stage's Edit screen (see Editing). `escape` peels: a live port drag, an armed question (answered
 no), a picker, the filter field, the menu, then the header's notices. While
 a field or an armed question holds the keys (`mode == insert`) `enter`
 commits, `escape` cancels and `up`/`down` step a list; while the menu or a
@@ -4450,18 +4452,201 @@ through `config_object` while asking the shell for `config::calibration`,
 so the Calibration stages dialog opens at the new stage's Edit screen on a
 draft from the seed, where the inputs are ticked and the save is the one
 write ([configuration dialogs](configuration-dialogs.md#the-calibration-stages-dialog)).
-`enter` on any stage, a `kalman_fit` included, opens the same dialog at
-that stage's Edit screen; with no stage under the cursor (none, one the
-pipeline lacks, a held dropped pipeline) it opens on Browse. Changing a
-stage's kind is refused in the dialog on every route: delete and re-add.
+`enter` on any stage but a `kalman_fit` of the live pipeline opens the
+same dialog at that stage's Edit screen; with no stage under the cursor
+(none, one the pipeline lacks, a held dropped pipeline) it opens on
+Browse. A fit stage's fields (its knots, noises and series) are reached
+from its fit view, where the menu's `Open stage` is the same action and,
+with the view holding the keys, falls through to the shell and opens the
+dialog at the stage. Changing a stage's kind is refused in the dialog on
+every route: delete and re-add.
 The shell answers an edit on the frame: a fork of an inherited stage is a
 status notice in the shell's words (`copied 'publish' to your config — r
 restores …`), a refusal (no writable user directory) a danger notice
 `escape` dismisses.
 
+**Fit view.** A `kalman_fit` stage of the live pipeline opens as a chart
+and a parameter pane that take the tile over below the header: by
+`enter` on its card (the shell's `config::calibration`, offered to the
+focused tile before the dialog opens; the tile takes it exactly when the
+graph's cursor is on a fit stage of the live pipeline), by a double press
+on the card, by the menu's `Open stage` over it (the same action through
+the shell's offer), by `:fit <stage>` and by the palette's `Open fit view`
+on the cursor's stage. Any other stage is refused by name (`<stage> is not
+a fit stage`, `unknown stage '<stage>'`, `no pipeline`). The header reads
+`Calibration · <underlying> › <stage>`, the footer `<stage> · <series> ·
+<n> knots` with the view's own hints, the graph cursor sits on the stage
+so `escape` lands on its card, and the key context says `view == fit`,
+under which alone the view's tables resolve, so `l` steps a parameter
+here and walks to a consumer on the graph. `]` and `[` move to the next
+and previous fit stage of the pipeline, wrapping; `escape` returns to the
+graph. The tile computes nothing of the curve itself: every draft goes to
+the engine and comes back as its answer.
+
+The body is a row: the chart at the left, the parameter pane (18 rem,
+behind a hairline) at the right. At 44 rem of body width or more both
+show and a ring marks the focused side (the chart's frame or the pane's
+left edge); below it only the focused side shows and `tab` swaps them,
+while above it `tab` only moves the ring. The chart is one `XyElement`
+per tile over a model built when the results, the draft, the production
+document or the residual toggle change, never per frame, with five slots
+in a fixed order: 1 the stage's series points — its first input's
+`TermPoints`, each a mid with a lo–hi bar — in the series color; 2 the
+filter's curve, the stage's last result, solid in the same color; 3 the
+draft's curve dashed in the ring color; 4 the production curve muted —
+the `rate_curve` document keyed `[underlying, series]` among the
+documents already in hand for the source stage that reads the dataset the
+publish stage writes (else any source's), so no new query; 5 the
+residuals, each point less the filter read linearly at its tenor (`NaN`
+past the curve's ends, so a point outside the fit shows a gap, not a
+residual against an extrapolation), as muted points on a lower pane that
+takes 28% of the height while `v` shows it. A slot whose data is absent is
+left out rather than painted empty, so the numbers can skip. The series
+color is the hue palette's for the stage's position among the pipeline's
+fit stages (the first fit the theme's first chart hue, each next one a
+golden angle on, as the vol slice colors its expiries), fixed when the
+view opens. The legend sits in the chart's top-right corner, clear of the
+left axis's labels, naming each visible slot in its color and then `no
+prod curve` muted when there is none, so the absence is named rather than
+guessed from a missing line. The chart takes no gesture of its own beyond
+the element's hover tooltip: no zoom, no drag. The pane holds a row per
+parameter — the knot tenor in mono (`0.25`, `2.00`: a knots basis names
+its parameters after their tenors), the filter's value muted beside it
+only where the draft moved it, and the value as a steppable chip, the
+settings dialog's own — then a hairline, then the read-only stats: `rmse`,
+`max residual` with its tenor and `innovation` in basis points to one
+decimal, and `last run` as `HH:MM:SS` through the app clock, trailing `·
+seeded HH:MM:SS` while the filter is a seed's. Every value is `—` before
+the stage has a fit; the cursor's row takes the active fill.
+
+**Draft and evaluate.** The draft is the trader's edit of the filter's
+parameters and the source of truth for the dashed curve. `j`/`k` and the
+arrows move the parameter cursor, clamped at the first and last; `l`/`h`
+step the cursor's parameter one basis point (`1e-4`) up or down,
+`shift+l`/`shift+h` ten; `i` opens a field in the footer whose
+placeholder is the shown value, and `enter` reads `1.25%`, `125bp` or a
+plain ratio into the parameter (a text that is not a rate is a notice
+with the field still up; `escape` cancels the typing alone and the view
+stays); `u` walks the latest edit back, at most 64 deep and not saved;
+`shift+r` drops the draft and its curve outright. Every edit that leaves
+the draft differing from the filter submits `RunAction::Evaluate { stage,
+params }` under the tile's run counter, remembered as its own
+`evaluate_tag` apart from the run and user tags; only that tag's answer is
+read, so a held key paints the last answer and no earlier one, and the
+answer's `Fit` becomes the draft curve and nothing else — it never enters
+the results, so the cards, the filter curve and the stats stand until a
+run or a seed replaces them. An edit that brings the draft back onto the
+filter's values drops it and its curve, nothing evaluated. A refused
+submission (`calibration queue full`) is a status notice with the curve
+left where it was; the next edit retries. A step or a typed value on a
+stage that has not run yet is refused `no fit yet — run first`. Hidden,
+an edit updates the draft and evaluates nothing; one evaluation goes out
+on show. A draft parks when the view leaves its stage (`]`, `[`,
+`escape`) and returns with the view, evaluated again so its curve
+repaints. A dropped draft (`shift+r`, an undo or step back onto the
+filter, a reload that reshaped its stage) takes its answer with it: an
+evaluation still out lands on nothing, since the answer paints only for a
+present draft of the view's stage. A held step key therefore paints a
+continuous curve only if the engine's evaluate and the model build stay
+well inside a frame; both are measured in
+[performance](performance.md#current-reference-measurements).
+
+**Publishing and seeding from the draft.** With the view open on a draft,
+`p` (and `:publish`, and the menu's `Publish`) asks `Publish <series>
+curve for <underlying> to <target> from draft? y/n`, `<series>` being the
+draft stage's, and the question captures the draft's parameters as they
+are then; `y` runs the filter publish's checks and one more — the view
+must still hold a draft of that stage at those parameters, a view that
+left the stage or a draft dropped since counting as changed — and sends
+`Publish { from: Draft { stage, params } }` with what was captured, else
+refuses `draft changed — press p again` and sends nothing. The engine
+rasterizes every series with the draft standing in for its fit's filter,
+so the answer uploads as a filter publish's does; the draft is kept,
+since a publish changes no filter state. Without a draft `p` is the
+graph's filter publish. `s` asks `Replace the <stage> filter state with
+the draft? y/n` — refused `no draft to seed` while the view shows the
+filter's own values, `publish in flight` or `seed in flight` while a user
+action is out (and `p` is refused `seed in flight` in turn), and as a run
+is for a missing underlying or an owed source; `y` requires the draft
+unchanged (`draft changed — press s again`) and sends `Seed { stage,
+params }` on the user lane, the draft standing until the answer. The
+answer merges its stages — the seeded stage and its downstream, in the
+engine's words — into the results as any outcome does, then drops that
+stage's draft and its curve wherever it is (the open view's or a parked
+one) and notes the time: the card's status line and the pane's `last run`
+row end `· seeded HH:MM:SS` until the next outcome touching the stage, a
+flip or a pipeline switch takes it off. `seeded_at` is an annotation
+beside the results, as `uploaded_at` is, never written into them. The
+menu's `Seed…` row is live only with the view open on a draft and the
+user lane free (`open a fit stage and edit a parameter` otherwise, else
+the key's own refusal), and `calibration::seed` reaching the graph by the
+palette is refused `open a fit stage first`. A seed or publish out when a
+config push lands is forgotten at the push when the stale set holds the
+seed's stage or any stage downstream of it (the stages its answer
+reports), or any stage while a publish is out (its rows were rasterized
+over the old definition): the tag is dropped and a status notice says
+`seed answered after the stage changed — run again` (or `publish …`)
+then, so the trader learns at once rather than when the answer lands; the
+late answer is dropped by the tag check and the stale cards stand until
+an outcome computed over the new definition. An `Evaluate` in flight is
+untouched by the rule: its tag is its own.
+
+**Drafts and the underlying.** Every draft is bound to the underlying it
+was made under. A change of underlying (a followed group's scope naming
+another) or of pipeline drops every draft and closes the view before
+anything is asked for the new one, so one underlying's parameters are
+never shown or evaluated under another's name; a config push keeps the
+view while its stage survives with the knot count it opened on, else
+closes it under `<stage> changed — fit view closed` and drops its draft,
+and drops any parked draft whose stage is no longer a fit of as many
+knots. The session saves each draft and the open view beside their
+underlying (see Session).
+
+**Fit view keys.** Under `view == fit && mode == normal`:
+
+| Key | Action |
+|---|---|
+| `escape` | Back to the graph, the cursor on the stage (`fit_close`) |
+| `]`, `[` | The next and previous fit stage of the pipeline, wrapping (`fit_next`, `fit_prev`) |
+| `j` / `down`, `k` / `up` | The next and previous parameter, clamped (`param_down`, `param_up`) |
+| `l` / `right`, `h` / `left` | Step the parameter one basis point up or down (`param_step_up`, `param_step_down`) |
+| `shift+l`, `shift+h` | Step it ten (`param_step_up_10`, `param_step_down_10`) |
+| `i` | Type a value into the footer's field (`param_type`) |
+| `u` | Undo the last draft edit (`draft_undo`) |
+| `shift+r` | Drop the draft (`draft_revert`) |
+| `p` | `calibration::publish`, as on the graph; from the draft while the view holds one |
+| `s` | Seed the filter from the draft through the y/n bar (`seed`) |
+| `v` | Show or hide the residual pane (`residuals`) |
+| `tab` | The focused side, chart or pane (`fit_pane`); below 44 rem the one that shows |
+| `.` | `calibration::menu`, as on the graph |
+
+Under `view == fit && mode == insert` (the typed value) `enter` is
+`calibration::commit` and `escape` `calibration::cancel`. The shell's
+shared `motion::*` steps walk the parameters and step the cursor's one.
+`calibration::fit_open` (`Open fit view`) has no key of its own: `enter`
+on a fit stage reaches the view through the shell's `config::calibration`,
+and the palette names the action.
+
+**Fit view pointer.** A left press on a parameter row is the cursor and
+propagates, so the shell's tile-focus press still arrives; a double press
+on a row is `i`; a press on a row's value chip is the cursor then one
+basis point up, or down with shift (the chip steps by one as the dialog's
+does; ten is the keyboard's), and is inert until the stage has a filter;
+a right press anywhere in the view is `.`, the menu hung from the
+pointer. The chart takes no pointer gesture. Each route goes through the
+key's own function, so the two cannot disagree.
+
 **Session.** The table saves `underlying`, `pipeline` and `cursor`, each
-while set. A record without `pipeline` means the document's first pipeline,
-and once the tile knows which that is it saves the name.
+while set, then `drafts.<stage> = { params = [..], underlying = "<u>" }`
+for every draft of the fit view and `fit = { stage, residuals, underlying
+}` while the view is open, `<u>` being the underlying the draft was made
+under. A record without `pipeline` means the document's first pipeline,
+and once the tile knows which that is it saves the name. The drafts and
+the view are parked until the tile's underlying and the live pipeline are
+known and adopted then, only on a tile showing the underlying they were
+saved under: a draft whose stage is not a fit of as many knots is
+dropped, a view whose stage is gone stays closed, and a draft or view of
+another underlying is dropped rather than shown under this one.
 
 **Failures.** An edit the reader would refuse is refused before it is
 written, as a danger notice naming the first diagnostic; the dialog shows
@@ -4479,13 +4664,34 @@ run that completed while hidden goes out once on show, and a source
 changed while hidden is asked on show. A restart begins the demo engine's
 filters afresh (its state is process memory; the real engine owns its
 own) and restores the tile from the session; the first run re-initialises.
+In the fit view: a step or a typed value before the stage has a fit is
+refused `no fit yet — run first`, the pane showing `—` in every row; a
+refused `Evaluate` (`calibration queue full`) is a status notice and the
+draft curve stays where it was, the next edit retrying; `p` from a draft
+is refused as a filter publish is (`publish is held: <reason>` while the
+engine holds the stage, `publish already in flight`, `seed in flight`)
+and `draft changed — press p again` when the draft moved since the
+question was armed, sending nothing; a seed the engine refuses is a
+danger notice with the draft kept, and a seeded stage the engine failed
+stands as its card says under a danger notice, the draft kept too; a seed
+or publish out when a reload stales its stage is forgotten at the push
+under a status notice (`seed answered after the stage changed — run
+again`). A hidden tile keeps its draft, evaluates nothing and sends one
+evaluation on show. A restart restores the view and its drafts from the
+session but no curve: the engine's filters begin afresh, the pane shows
+`—` until the stage's first run, and the restored draft's evaluation goes
+out when that run's fit lands.
 
 Known limitations:
 
-- The fit view (a stage's filter state and a draft of its parameters,
-  `Evaluate` and `Seed`) arrives in Part 3; `enter` on a `kalman_fit` stage
-  opens its fields in the Calibration stages dialog, as it does for every
-  other kind.
+- The fit view has one basis: a parameter is the curve's value at a knot
+  tenor (`basis = "knots"`), the pane names its rows by tenor, and nothing
+  else of the stage is steppable there; the knots themselves and the
+  noises are the dialog's.
+- The chart has no zoom or drag and its residual split is fixed; the
+  element's hover tooltip is its only gesture.
+- `seeded_at` is one slot per tile: seeding `box_fit` takes `repo_fit`'s
+  `· seeded HH:MM:SS` off its card and pane before its next outcome would.
 - The document query seam cannot tell "never published" from "published
   empty": both answer zero rows, and the tile treats both as a source still
   waiting until the dataset's next publication re-reads it.
@@ -4496,7 +4702,8 @@ Known limitations:
   a stage both lands the cursor there and dismisses it; a two-target notice
   is a `geode-tile` change.
 - The demo calibration engine keeps its filter state in process memory
-  only; a restart begins every filter afresh from the next publish.
+  only; a restart begins every filter afresh from the next publish, and a
+  fit view draft restored from the session has no curve until then.
 - A stage's `kind` cannot be changed in place; the dialog refuses and the
   stage is deleted and re-added.
 - Add has no pointer route; `a` and the menu's `Add stage…` are its routes.

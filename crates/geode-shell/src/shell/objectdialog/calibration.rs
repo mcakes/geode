@@ -493,11 +493,13 @@ pub fn validate(draft: &Draft, config: &Config) -> Vec<Diagnostic> {
 /// (`ObjectDialogState::startup_datasets`), and the live schema is cut to
 /// it before `check_against` runs. The bridge reads the pipeline against
 /// that startup schema, so a stage reading or publishing a dataset a
-/// reload has since added would be dropped at the bridge with the
-/// reader's warning; the dialog refuses it in the same words rather than
-/// let the save drop the pipeline. VolMonitor views warn and offer the
-/// column instead, because a column that cannot paint until a restart
-/// harms nothing; a dropped pipeline takes every stage with it.
+/// reload has since added is dropped at the bridge, with the reader's
+/// warning, until a restart. The dialog shows that warning on the field
+/// in the reader's own words and the save proceeds: the trader writes
+/// the stage knowing the pipeline is gone until the restart, rather than
+/// learning it from a dropped graph after the reload. VolMonitor views
+/// warn the same way, where the cost is only a column that cannot paint
+/// until then.
 pub fn validate_with(
     draft: &Draft,
     config: &Config,

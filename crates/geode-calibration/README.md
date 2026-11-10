@@ -156,6 +156,7 @@ rows, edits, draft and fit model under `core/`.
 
 ```sh
 cargo test -p geode-calibration
+cargo bench -p geode-calibration --bench fit_model   # the fit view's model build
 ```
 
 ## What it paints
@@ -240,8 +241,8 @@ is unbound. In the fit view the line is `{stage} · {series} · {n} knots`
 `v` residuals, `] [` stage, `escape` graph; `enter` set and `escape`
 cancel while the field is up). In a narrow tile the hints give way first: the text keeps its
 content up to `FOOTER_TEXT_SHARE` (70%) of the footer and the hint row,
-holding the rest, clips at its right edge; past that share the text
-truncates.
+holding the rest, clips at its left edge (the row is right-aligned, so
+its leading hints go first); past that share the text truncates.
 
 ## Keys
 

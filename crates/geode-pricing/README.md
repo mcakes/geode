@@ -80,6 +80,7 @@ sequence on a fresh engine answers the same numbers.
 
 ```sh
 cargo test -p geode-pricing
+cargo bench -p geode-pricing --bench evaluate   # the demo calibrator's Evaluate
 ```
 
 ## Rules this crate pins

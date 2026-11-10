@@ -3200,10 +3200,11 @@ impl Domain {
                 Some(startup) => volviews::validate_with(draft, config, startup),
                 None => volviews::validate(draft, config),
             },
-            // Likewise, and a refusal rather than a warning: the bridge
-            // reads the pipeline against the startup schema, so a stage
-            // over a dataset only the live document declares would drop
-            // the pipeline (`calibration::validate_with`).
+            // Likewise a warning on the field, and the save proceeds:
+            // the bridge reads the pipeline against the startup schema,
+            // so a stage over a dataset only the live document declares
+            // drops the pipeline until a restart
+            // (`calibration::validate_with`).
             Domain::Calibration => match &draft.startup_datasets {
                 Some(startup) => calibration::validate_with(draft, config, startup),
                 None => calibration::validate(draft, config),

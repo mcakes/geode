@@ -1246,8 +1246,6 @@ for the owner, or a ruling made on the owner's behalf that is still open to reve
   paints a notice as one pressable element whose only press is the dismiss;
   a two-target notice (a text press that navigates, a × that dismisses) is
   a `geode-tile` change.
-- Part 3 (fit view) reroutes Enter on `kalman_fit` stages to the fit view;
-  today Enter opens its fields in the dialog.
 - A config push marks a stage stale by comparing its merged table, so a
   change to a key the reader ignores (`basis`) marks it and its consumers
   stale too; comparing the typed stage alone would miss nothing the engine
@@ -1264,6 +1262,23 @@ for the owner, or a ruling made on the owner's behalf that is still open to reve
 - Per-frame nits: `all_notices()` clones every notice into a `Vec` on each
   render, and the body's `on_mouse_move` runs an entity update per pointer
   move even when nothing changes.
+- A config push's stale set holds only stages the new pipeline still has,
+  so a push that deletes a seeded stage outright leaves the seed in flight:
+  its answer passes the tag check and re-inserts results for stages the
+  pipeline no longer holds (stray cards until a later outcome or push
+  prunes them). The Run lane has the same hole for a run out across a
+  deletion. The forget rule should count a deleted stage as stale.
+- `seeded_at` is a single slot on the tile: seeding `box_fit` removes
+  `repo_fit`'s `· seeded HH:MM:SS` mark before its next outcome would. A
+  map keyed by stage would keep both.
+- A restored draft carries its underlying but no pipeline name, so a
+  `:pipeline` switch before the first load could adopt a draft under a
+  same-named `kalman_fit` of another pipeline with the same knot count.
+  Save the pipeline beside the draft and check it at adoption.
+- The fit view's series hue is computed at `enter_fit` from the stage's
+  position among the pipeline's fit stages and is not refreshed on a
+  reload that adds or removes a fit stage before it, so an open view can
+  paint in a hue the graph's next opening would not.
 
 ### Display checks
 
@@ -1308,6 +1323,27 @@ answers), none verifiable headlessly:
   `calibration.toml`: the changed fit, its raster and the publish muted and
   italic with their old time and summary, the rest unchanged, and the next
   `r` clearing the marks.
+- The fit view under a held `l` or `h` (and with `shift`): the dashed
+  draft curve moving continuously, no earlier answer painting over a later
+  one, the chip and the muted filter value moving with it.
+- The fit view's chart at three body widths: wide (both sides, the curves
+  and the residual strip reading at full width), at 44 rem (both sides
+  still showing, the chart at its narrowest), and below it (the focused
+  side alone, `tab` swapping chart and pane; above the threshold `tab`
+  moving only the ring).
+- The value chips at rest and pressed (one basis point; shift for down),
+  and the muted filter value appearing beside the chip only on the row the
+  draft moved.
+- The `· seeded HH:MM:SS` annotation on the card and the pane's `last run`
+  row after `s` + `y`, leaving on the next outcome touching the stage; the
+  publish card's `· uploaded HH:MM:SS` after a publish from the draft.
+- The focus ring at rest on the chart's frame when the view opens: if it
+  reads as noise against the chart's own frame, mark only the pane.
+- The legend's clearance of the tallest y label (a two-decimal percent
+  axis) at the chart's narrowest two-sided width.
+- The italic stale time on a plain source card (muted on muted: does it
+  still read as a time?) and the header's `<dataset> HH:MM` in the warning
+  tone alone, with no glyph, once that source is the stale one.
 
 ## Tooling, tests and the mutation harness
 

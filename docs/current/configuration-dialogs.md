@@ -395,7 +395,11 @@ The name `request` is reserved, as the reader reserves it.
 
 Opened from a tile whose cursor is on a stage of a valid pipeline
 (`TileContent::config_object` names the document and the stage), the dialog
-opens at that stage's Edit screen (`render::open_edit`): `open`, then the
+opens at that stage's Edit screen (`render::open_edit`) — unless the stage
+is a `kalman_fit` of the live pipeline and the tile is showing its graph,
+when the shell's offer of the action to the focused tile is taken and the
+tile opens its fit view instead ([shell](shell.md#the-config-door); from
+inside the view the same action opens the dialog): `open`, then the
 edit stage when the derived browse rows hold a row of that name; a name no
 row has stays on Browse with the first row selected, and Back or Escape
 walks the usual ladder from Edit to Browse. Over a tile whose cursor names

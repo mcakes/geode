@@ -407,10 +407,13 @@ field or the menu, and last dismisses the header's notices, handled only
 when it did one of these. Under `view == fit && mode == normal` the fit
 view binds `escape` (`fit_close`), `]`/`[` (the next and previous fit
 stage), `j`/`k` and the arrows (the parameter cursor), `h`/`l` and the
-arrows (a step of one basis point; `shift` ten), `i` (type a value), `u`
-(undo), `shift+r` (revert), `p`, `s`, `v` (the residual pane), `tab` (the
-chart or the pane) and `.`; under `view == fit && mode == insert` (the
-typed value) `enter` and `escape`.
+arrows (a step of one basis point; `shift+l`/`shift+h` ten), `i` (type a
+value), `u` (undo), `shift+r` (revert), `p` (publish, from the draft while
+the view holds one), `s` (seed), `v` (the residual pane), `tab` (the chart
+or the pane) and `.`; under `view == fit && mode == insert` (the typed
+value) `enter` (`calibration::commit`) and `escape` (`calibration::cancel`).
+`calibration::fit_open` has no key: `enter` on a fit stage reaches the
+view through `config::calibration`, and the palette names the action.
 The classifications fragment binds its label verbs under `mode == normal`
 (`i`/`enter` edit with the caret at the end, `shift+i` edit with the label
 selected, `x`/`d d` clear, `o`/`shift+o` add a value, `s` cycle the label

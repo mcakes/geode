@@ -3467,3 +3467,57 @@ The bench never fragments its coverage (one request covers every tuple),
 so the floor shows there only through the empty-answer path; the owner's
 case goes from 25 calls to one `Latest` and one `Between` per switch after
 the first visit under the new build.
+
+## Calibration fit view: evaluate and model build (2026-11-09)
+
+Head `5dfa3320` plus the two benches that landed as `c53fa9a4` (the fit
+view branch, Part 3), each at `--warm-up-time 1 --measurement-time 3`,
+100 samples, the `bench` profile (optimized + debuginfo). Apple M5 Pro,
+18 cores, 48 GiB; rustc 1.96.0 (ac68faa20 2026-05-25), cargo 1.96.0. Load
+averages (1 / 5 / 15 min) 2.40 / 3.72 / 4.76 at the evaluate run and 9.60
+/ 5.35 / 5.28 at the model build, which followed a four-minute compile of
+the calibration crate's bench target; no other session built meanwhile.
+
+| Benchmark | Median |
+|---|---|
+| `calibration_evaluate/evaluate_round_trip` | 3.5677 µs (interval 3.5640–3.5715; 7 high-mild outliers of 100) |
+| `calibration_fit_model/fit_model_build` | 2.0199 µs (interval 2.0152–2.0248; 2 high-mild and 3 high-severe outliers of 100) |
+
+**Evaluate** (`cargo bench -p geode-pricing --bench evaluate`): a
+`DemoForwardCalibrator` runs the builtin `implied_forwards` pipeline once
+over demo-shaped inputs built in the bench (the engine's test fixtures sit
+inside its `#[cfg(test)]` module, out of a bench's reach, so the bench
+carries a copy of their shape): fourteen expiries at 1, 2, 3, 6, 9, 12,
+18, 24, 30, 36, 42, 48, 54 and 60 months from a 2026-11-06 quote date,
+each a chain of twenty strikes from 76% to 123.5% of a 5,000 spot
+(sixteen inside the builtin 0.8–1.2 window) whose forward is consistent
+with a funding curve `0.04 + 0.002·t/5`, quarterly dividends of 15 and a
+50 bp repo; one dividend schedule of twenty ex-dates; one `funding` rate
+curve on eight tenors. That run leaves every stage's payload in the
+engine's state, which is what an evaluate reads (its input's last payload,
+not the request's documents); the bench asserts every stage of it ended
+`Ok` or `Held`. The timed body is `Calibrator::run` on `RunAction::Evaluate
+{ stage: "repo_fit", params }`, `params` the first run's filter values
+with the third knot moved one basis point, the smallest edit a step key
+makes; the request is built once outside the loop. Excluded: the
+calibration worker's queue and thread hop, the delivery to the tile, the
+model build and the paint.
+
+**Model build** (`cargo bench -p geode-calibration --bench fit_model`):
+`fitmodel::chart` and `fitmodel::rows` over the builtin `repo_fit` stage
+(six knots). The filter is a 60-point monthly curve at `0.01 + 0.0004·t`
+with its six parameters named by tenor, the draft curve the same with its
+third parameter a basis point up, the production curve 60 monthly points
+at `0.0098 + 0.0004·t` in a `rate_curve` document keyed `[SPX, repo]`,
+the term points twelve tenors from five to sixty months carrying a `repo`
+and a `box` series with lo/hi bars, the residual pane shown (`split =
+0.72`), so all five slots build; the `Draft` passed to `rows` is the
+filter's values with one knot stepped, so one row carries the muted
+filter value. Excluded: `legend`, the `XyElement`'s path tessellation and
+the paint. The 2 µs is `chart` cloning the four curves and the points
+into the slots and `rows` formatting eleven strings.
+
+Together the two medians are about 6 µs of the 8 ms pure-UI budget per
+step. The contract they inform is the held-key continuity of the draft
+curve; the worker hop and the paint are the rest of that round trip and
+were not measured. The display check is owed in `docs/open-items.md`.

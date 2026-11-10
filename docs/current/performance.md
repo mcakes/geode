@@ -126,6 +126,8 @@ cargo bench -p geode-scenario
 cargo bench -p geode-pricer
 cargo bench -p geode-diagnostics
 cargo bench -p geode-classifications
+cargo bench -p geode-calibration
+cargo bench -p geode-pricing
 cargo bench --workspace --no-run
 ```
 
@@ -206,6 +208,8 @@ the measurement log for fixture and hardware details.
 | History append (`append/between_400d_prefix_answer_deduped`) | one member's 400-day surface answer (about 11,400 rows, all equal to live) into the full table: dedupe, coverage coalescing (four statements whatever the tuple count), retention sweep | 19 ms |
 | History answer validation (`validate/286k_rows_vs_25_prefix`) | `validate_against`, 285,000 rows against a 25-member prefix; in the history worker, not the UI | 59 to 79 ms |
 | Demo Hanweck prefix `Latest` (`demo_hanweck/prefix_latest_10` / `single_latest_x10`) | the demo adapter alone: one call over ten underlyings / ten single-member calls; excludes the store and service | 785 µs / 1.32 ms |
+| Calibration engine evaluate (`calibration_evaluate/evaluate_round_trip`) | the demo calibrator's `RunAction::Evaluate` on the builtin `repo_fit` after one full run over demo-shaped inputs (fourteen expiries of twenty strikes, quarterly dividends, a funding curve) left the stage's input in its state; the filter's parameters moved one basis point at one knot: `Calibrator::run` alone, no worker hop, delivery, model build or paint (1-minute load 2.4) | 3.57 µs |
+| Calibration fit model build (`calibration_fit_model/fit_model_build`) | `fitmodel::chart` (the five slots) and `fitmodel::rows` (the pane) over the builtin `repo_fit`: twelve term points with two series, a 60-point filter curve, a 60-point draft curve, a 60-point production curve, residuals shown; excludes the legend, the chart element's path tessellation and the paint (1-minute load 9.6, just after a build) | 2.02 µs |
 
 Production view queries also carry the roster's context columns
 (`underlying_ref`, `position_ref`, `instrument_ref`; see
@@ -223,6 +227,17 @@ probe 53 to 65 ms against 12 to 24 ms, all on a loaded machine. A
 budget there, and the probe's cost still grows with the classification's
 size. An idle re-measure is owed; the next lever is a keyed lookup table
 joined on the unique source value, if the idle figure stays over budget.
+
+**Calibration fit view.** The contract is a held step key (`l`, `h`, or
+either with `shift`) painting a continuous draft curve: each step submits
+one engine `Evaluate` and, when its answer lands, builds one fit model, so
+the two together must sit well under the 8 ms pure-UI budget. On the two
+medians above they are about 6 µs of a frame. What a step pays beyond them
+is the calibration worker's hop (the request queued and run on its thread,
+the answer delivered as a `Delivery::Calibration`) and the chart element's
+path tessellation and paint, none of which the benches measure; whether
+the curve reads as continuous under a held key is the owner's display
+check (`docs/open-items.md`, Calibration), not a bench verdict.
 
 ## Cache and allocation contracts
 

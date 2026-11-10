@@ -530,7 +530,8 @@ impl CalibrationTile {
     /// name field, else the view showing). In a narrow tile the hints
     /// give way first: the text keeps its content up to
     /// `FOOTER_TEXT_SHARE` of the footer and the hint row, taking the
-    /// rest, clips at its right; past that share the text truncates. The
+    /// rest, clips at its left (it is right-aligned, so its leading hints
+    /// go first); past that share the text truncates. The
     /// filter field (or the fit view's typed value) keeps the flexible
     /// slot instead, since a field must have room to type in. In the fit
     /// view the text is the view's `{stage} · {series} · {n} knots`.
