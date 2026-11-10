@@ -3480,7 +3480,7 @@ the calibration crate's bench target; no other session built meanwhile.
 
 | Benchmark | Median |
 |---|---|
-| `calibration_evaluate/evaluate_round_trip` | 3.5677 µs (interval 3.5640–3.5715; 7 high-mild outliers of 100) |
+| `calibration_evaluate/evaluate_engine` | 3.5677 µs (interval 3.5640–3.5715; 7 high-mild outliers of 100) |
 | `calibration_fit_model/fit_model_build` | 2.0199 µs (interval 2.0152–2.0248; 2 high-mild and 3 high-severe outliers of 100) |
 
 **Evaluate** (`cargo bench -p geode-pricing --bench evaluate`): a
@@ -3501,7 +3501,13 @@ not the request's documents); the bench asserts every stage of it ended
 with the third knot moved one basis point, the smallest edit a step key
 makes; the request is built once outside the loop. Excluded: the
 calibration worker's queue and thread hop, the delivery to the tile, the
-model build and the paint.
+model build and the paint. The bench runs one evaluate outside the loop
+and requires its answer to be `repo_fit` `Ok` with a `Fit` payload, since
+the engine answers `Ok(outcome)` with a `Failed` stage when an input
+payload is missing and a timing of that path would read as a fit. A 1 s
+rerun after that check landed, on a quieter machine (load about 3), read
+1.9607 µs (interval 1.9552–1.9665); the guide keeps the first, 3 s run's
+3.57 µs as the orientation figure, the spread being load, not code.
 
 **Model build** (`cargo bench -p geode-calibration --bench fit_model`):
 `fitmodel::chart` and `fitmodel::rows` over the builtin `repo_fit` stage

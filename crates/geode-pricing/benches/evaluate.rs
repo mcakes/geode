@@ -180,7 +180,7 @@ fn request(tag: u64, action: RunAction) -> CalibrationRequest {
     }
 }
 
-fn evaluate_round_trip(c: &mut Criterion) {
+fn evaluate_engine(c: &mut Criterion) {
     let engine = DemoForwardCalibrator::new();
     let first = engine
         .run(&request(1, RunAction::Run { from: None }))
@@ -217,8 +217,29 @@ fn evaluate_round_trip(c: &mut Criterion) {
         },
     );
 
+    // The engine answers `Ok(outcome)` even when the stage failed inside
+    // it (`input … has not run` when the payload key missed), so a
+    // non-error proves nothing about the path timed: one evaluate outside
+    // the loop must be the fit this bench claims to measure.
+    let proof = engine
+        .run(&evaluate)
+        .expect("the evaluate request is accepted");
+    match proof.stages.as_slice() {
+        [only]
+            if only.name == "repo_fit"
+                && only.status == StageStatus::Ok
+                && matches!(only.payload, StagePayload::Fit(_)) => {}
+        stages => panic!(
+            "the bench must time a successful fit of repo_fit, got {:?}",
+            stages
+                .iter()
+                .map(|s| (&s.name, &s.status, &s.summary))
+                .collect::<Vec<_>>()
+        ),
+    }
+
     let mut group = c.benchmark_group("calibration_evaluate");
-    group.bench_function("evaluate_round_trip", |b| {
+    group.bench_function("evaluate_engine", |b| {
         b.iter(|| {
             let outcome = engine
                 .run(black_box(&evaluate))
@@ -229,5 +250,5 @@ fn evaluate_round_trip(c: &mut Criterion) {
     group.finish();
 }
 
-criterion_group!(benches, evaluate_round_trip);
+criterion_group!(benches, evaluate_engine);
 criterion_main!(benches);

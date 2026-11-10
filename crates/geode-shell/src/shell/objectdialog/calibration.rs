@@ -840,7 +840,7 @@ mod tests {
     /// built outside a dialog), the live document decides and nothing is
     /// said. `Domain::validate` reads the set the dialog hands the draft.
     #[test]
-    fn a_dataset_only_the_live_schema_declares_is_refused_by_the_dialog() {
+    fn a_dataset_only_the_live_schema_declares_warns_and_saves() {
         let config = config_with(BUILTIN_CALIBRATION);
         let mut draft = Domain::Calibration.draft(&config, "rates");
         assert!(draft.diagnostics.is_empty(), "{:?}", draft.diagnostics);
