@@ -23,6 +23,14 @@
 //! was computed over the old definition: its tag is forgotten so the late
 //! answer is dropped, the user lane's under a notice saying so.
 //!
+//! Each source's publication time in hand is read against the shared
+//! `stale_after` (`Shared::stale_after`, `[blotter] stale_after`): a
+//! source older than it paints its card's status time stale, and the
+//! header's time when it is the newest. The verdict is a comparison with
+//! the wall clock OR the stale timer's fire for that time, so an idle
+//! tile turns stale on time (`arm_stale`); a newer publication re-arms
+//! and forgets the old verdict, so a fresh delivery never paints stale.
+//!
 //! An `Evaluate` answer (the fit view's draft curve) is routed apart: it
 //! is matched against its own tag and handed to `fit::deliver_evaluate`,
 //! and never merges into the results. A `Seed` answer merges as any
@@ -32,7 +40,7 @@
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::rc::Rc;
 use std::sync::Arc;
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use chrono::{DateTime, Utc};
 use geode_core::calibration::{
@@ -48,6 +56,7 @@ use geode_shell::frame::{FrameVersions, PublicationWatch};
 use geode_tile::following::{Arrival, DeferredDoor, Delivered, FrameDoor, Promotion, Unanswered};
 use geode_tile::header::TimeRun;
 use geode_tile::notice::Notice;
+use geode_tile::stale::StaleTimer;
 use gpui::{App, Context};
 
 use super::CalibrationTile;
@@ -263,15 +272,29 @@ impl CalibrationTile {
     }
 
     /// Rebuild the render model from the pipeline, the results, the
-    /// waiting sources, the cursor, the filter and the viewport paint
-    /// measured. Called after every change to one of them, never in
-    /// render.
+    /// waiting sources, the stale sources, the cursor, the filter and the
+    /// viewport paint measured. Called after every change to one of them,
+    /// never in render.
     pub(super) fn rebuild_model(&mut self, cx: &App) {
+        // The stale verdict per source, read once here for the cards and
+        // the header's time, and recorded (`model_stale`) even with no
+        // graph to build, so a notify finds nothing moved until it does.
+        let stale = self.stale_sources_now(Utc::now());
+        let newest_stale = self
+            .sources
+            .times
+            .iter()
+            .max_by_key(|(_, (_, at))| *at)
+            .is_some_and(|(stage, _)| stale.contains(stage));
+        if let Some(run) = self.header.time.as_mut() {
+            run.stale = newest_stale;
+        }
         // The live pipeline, or the held one while the config has dropped
         // it (`graph_pipeline`): the graph stays under the finding.
         let Some(pipeline) = self.graph_pipeline() else {
             self.model = None;
             self.model_pipeline = None;
+            self.model_stale = stale;
             self.chrome = Chrome::default();
             return;
         };
@@ -301,10 +324,12 @@ impl CalibrationTile {
                 .seeded_at
                 .as_ref()
                 .map(|(stage, at)| (stage.as_str(), *at)),
+            stale_sources: &stale,
             layout: placed,
             clock: self.clock(cx),
             version: self.model_version,
         });
+        self.model_stale = stale;
         self.chrome = Chrome::prepare(self.id.0, &model);
         self.model = Some(Rc::new(model));
         // An open menu's rows promise what the results allow.
@@ -315,9 +340,10 @@ impl CalibrationTile {
     /// hand, as `{dataset} HH:MM` on the display clock; none with no
     /// document. Rebuilt when a source answers, when the documents are
     /// cleared and when a config push drops or changes a source, never in
-    /// render. The time never reads stale here: the per-card `stale_after`
-    /// timer is Part 3's (`docs/open-items.md`).
-    fn refresh_times(&mut self, cx: &App) {
+    /// render. The source times changed, so the stale wake-ups are armed
+    /// again here; the run's `stale` flag is set with the model, which
+    /// every caller rebuilds next.
+    fn refresh_times(&mut self, cx: &mut Context<Self>) {
         let clock = self.clock(cx);
         self.header.time =
             self.sources
@@ -329,6 +355,69 @@ impl CalibrationTile {
                     stale_label: None,
                     stale: false,
                 });
+        self.arm_stale(cx);
+    }
+
+    fn stale_slot(t: &mut Self) -> &mut StaleTimer {
+        &mut t.stale_timer
+    }
+
+    /// A wake-up at each source's publication time plus `stale_after`, so
+    /// an idle tile's card turns stale on time; none while hidden (the
+    /// show arms again, and the clock comparison covers what passed
+    /// meanwhile). Armed with the wall clock: the displayed time goes
+    /// through the display clock, the deadline does not. The kit keeps
+    /// the first deadline for an unchanged set and forgets its verdict
+    /// for a changed one.
+    pub(super) fn arm_stale(&mut self, cx: &mut Context<Self>) {
+        if !self.visible {
+            self.stale_timer.disarm();
+            return;
+        }
+        let times = self.sources.times.values().map(|(_, at)| *at).collect();
+        let after = self.shared.stale_after.get();
+        self.stale_timer
+            .arm_each(times, after, Utc::now(), cx, Self::stale_slot);
+    }
+
+    /// The factory stored a new `stale_after`: every deadline moves, so
+    /// the wake-ups are re-armed at the new threshold (the old verdict
+    /// forgotten with it) and the cards and header re-read against it.
+    pub(crate) fn stale_after_changed(&mut self, cx: &mut Context<Self>) {
+        self.arm_stale(cx);
+        self.rebuild_model(cx);
+        cx.notify();
+    }
+
+    /// Whether a source publication at `at` reads stale under `after`:
+    /// older than it by the wall clock `now`, or its wake-up fired under
+    /// that same threshold (the timer's verdict holds where the wall clock
+    /// disagrees: a test clock, a clock stepped back).
+    fn source_stale(&self, at: DateTime<Utc>, after: Duration, now: DateTime<Utc>) -> bool {
+        (now - at).to_std().is_ok_and(|age| age > after) || self.stale_timer.fired_for(at, after)
+    }
+
+    /// The source stages whose publication in hand reads stale at `now`.
+    fn stale_sources_now(&self, now: DateTime<Utc>) -> BTreeSet<StageName> {
+        let after = self.shared.stale_after.get();
+        self.sources
+            .times
+            .iter()
+            .filter(|(_, (_, at))| self.source_stale(*at, after, now))
+            .map(|(stage, _)| stage.clone())
+            .collect()
+    }
+
+    /// After any notify: whether a source's verdict differs from the one
+    /// the model was built with, which only a wake-up (or the wall clock
+    /// crossing a threshold between rebuilds) can bring about; a scan of
+    /// the few source times, nothing allocated.
+    pub(super) fn stale_moved(&self) -> bool {
+        let after = self.shared.stale_after.get();
+        let now = Utc::now();
+        self.sources.times.iter().any(|(stage, (_, at))| {
+            self.source_stale(*at, after, now) != self.model_stale.contains(stage)
+        })
     }
 
     /// The factory stored a new config (the bridge's startup push or a
@@ -1100,11 +1189,15 @@ impl CalibrationTile {
     /// Hiding keeps the reads in flight; their answers land when they come,
     /// and no run or evaluation goes out until the tile is shown. An
     /// arrival made here is deferred: the shell calls this while it draws.
+    /// The stale wake-ups are dropped while hidden and armed again on
+    /// show; a deadline that passed meanwhile is the clock's to say, which
+    /// the show's notify reads (`stale_moved`).
     pub fn set_visible(&mut self, visible: bool, cx: &mut Context<Self>) {
         if self.visible == visible {
             return;
         }
         self.visible = visible;
+        self.arm_stale(cx);
         if visible {
             let changed = self.sync_following(cx);
             let now = self.versions(cx);
@@ -1138,6 +1231,7 @@ impl CalibrationTile {
         let key = self.key();
         self.shared.data.cancel(key);
         self.fetch = Fetch::Idle;
+        self.stale_timer.disarm();
         self.following
             .close(&mut DeferredDoor::new(&self.frame, cx), key);
     }

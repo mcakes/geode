@@ -17,7 +17,7 @@
 //! `crate::commands`.
 
 use std::cell::Cell;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::rc::Rc;
 
 use geode_core::calibration::{Pipeline, StageKind, StageName, StageResult};
@@ -36,6 +36,7 @@ use geode_tile::header::{Cluster, HEADER_HEIGHT, HealthWatch, MenuTrigger, Mode,
 use geode_tile::menu::MenuIds;
 use geode_tile::motion;
 use geode_tile::notice::{self, Dismissals, Notice};
+use geode_tile::stale::StaleTimer;
 use gpui::prelude::*;
 use gpui::{App, Context, ElementId, Pixels, Point, SharedString, Window, div};
 use gpui_component::{ActiveTheme as _, h_flex, v_flex};
@@ -170,6 +171,16 @@ pub struct CalibrationTile {
     /// that moves no counter is still noticed.
     last_following: Option<Group>,
     sources: Sources,
+    /// The wake-ups at which each source's publication in hand turns
+    /// stale (`data::arm_stale`): armed from `Sources::times` and the
+    /// shared threshold whenever either changes, dropped while hidden. Its
+    /// fire notifies the tile; `stale_moved` then rebuilds the model.
+    stale_timer: StaleTimer,
+    /// The source stages the model was last built with as stale: what a
+    /// notify compares the live verdict against (`stale_moved`), so a
+    /// wake-up rebuilds the model once and a notify that moved nothing
+    /// rebuilds nothing.
+    model_stale: BTreeSet<StageName>,
     /// The underlying the documents and results in hand belong to.
     loaded_for: Option<String>,
     /// Each stage's last result, by name; stages an outcome did not touch
@@ -269,6 +280,7 @@ struct Header {
     datasets: Vec<String>,
     /// The newest source publication time among the documents in hand,
     /// `{dataset} HH:MM` (`data::refresh_times`); `None` with no document.
+    /// Its `stale` flag is that source's verdict, set with the model.
     time: Option<geode_tile::header::TimeRun>,
 }
 
@@ -321,6 +333,17 @@ impl CalibrationTile {
             cx.notify();
         })
         .detach();
+        // A stale wake-up only notifies the tile; the card and header it
+        // turned stale are re-prepared here, outside render, once: the
+        // rebuild records the set it painted, so its own notify moves
+        // nothing.
+        cx.observe_self(|this, cx| {
+            if this.stale_moved() {
+                this.rebuild_model(cx);
+                cx.notify();
+            }
+        })
+        .detach();
         let mut tile = CalibrationTile {
             id,
             frame,
@@ -358,6 +381,8 @@ impl CalibrationTile {
             fetch: Fetch::Idle,
             last_following: None,
             sources: Sources::default(),
+            stale_timer: StaleTimer::new(),
+            model_stale: BTreeSet::new(),
             loaded_for: None,
             results: BTreeMap::new(),
             run_tag: 0,
@@ -899,6 +924,12 @@ impl CalibrationTile {
     #[cfg(test)]
     pub(crate) fn header_time(&self) -> Option<String> {
         self.header.time.as_ref().map(|t| t.text().to_string())
+    }
+
+    /// Whether the header's source time run reads stale.
+    #[cfg(test)]
+    pub(crate) fn header_time_stale(&self) -> Option<bool> {
+        self.header.time.as_ref().map(|t| t.stale)
     }
 
     /// The body placeholder's text, `None` while a pipeline is shown.

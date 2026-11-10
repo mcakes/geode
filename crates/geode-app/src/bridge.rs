@@ -1177,6 +1177,7 @@ pub fn start(
     // reload pushes the next one.
     let calibration = Rc::new(CalibrationFactory::new(handle.clone()));
     calibration.set_config(setup.calibration, cx);
+    calibration.set_stale_after(stale_after, cx);
     let volwatch = Rc::new(
         VolwatchFactory::new(handle.clone(), setup.volwatch_settings.clone())
             .with_dims(setup.dimensions.clone()),
@@ -1929,6 +1930,9 @@ pub fn attach(bridge: &Bridge, app: &Entity<ShellApp>, cx: &mut App) {
                 for shape in &scenarios {
                     shape.set_stale_after(stale_after);
                 }
+                // The calibration tiles' source cards too; a changed value
+                // re-arms their wake-ups at once.
+                calibration.set_stale_after(stale_after, cx);
             }
             ShellEvent::RestartRequired(_) => {}
             // The shell already logged and installed the rejected reload's diagnostics.
@@ -8967,6 +8971,72 @@ h = 480.0
                 .map(String::as_str)
                 .collect::<Vec<_>>(),
             ["implied_forwards", "second", "third"]
+        );
+    }
+
+    /// The calibration factory holds the shared `[blotter] stale_after`
+    /// threshold as the market-data factories do: the one `start` was
+    /// given, before any tile is restored, and the reloaded value through
+    /// the real reload route (`AppSettingsReloaded`), so an open tile's
+    /// source cards turn stale at the new threshold.
+    #[gpui::test]
+    fn the_calibration_factory_receives_stale_after(cx: &mut gpui::TestAppContext) {
+        let dir = tempfile::tempdir().unwrap();
+        let setup = demo_setup(dir.path(), None);
+        let started =
+            cx.update(|cx| start(setup, FindStyle::default(), Duration::from_secs(60), cx));
+        assert_eq!(
+            started.calibration.stale_after(),
+            Duration::from_secs(60),
+            "the startup threshold reaches the factory"
+        );
+        started.handle.shutdown();
+
+        let builtin = vec![
+            LayerDoc::builtin("views", "[tree]\ndataset = \"risk\"\n").unwrap(),
+            LayerDoc::builtin("app", "[blotter]\nstale_after = \"15m\"\n").unwrap(),
+        ];
+        let services = test_shell_services_with_sources(ConfigSources {
+            builtin: builtin.clone(),
+            desk: None,
+            user: None,
+        });
+        let window = open_test_window(cx, services);
+        let mut vcx = gpui::VisualTestContext::from_window(window.into(), cx);
+        vcx.update(|window, cx| {
+            let _ = window.draw(cx);
+        });
+        let (handle, _rx) = DataHandle::for_tests();
+        let bridge = test_bridge(handle);
+        assert_eq!(
+            bridge.calibration.stale_after(),
+            geode_calibration::content::DEFAULT_STALE_AFTER,
+            "fixture: the factory's own default"
+        );
+        let app = app_of(window, cx);
+        cx.update(|cx| attach(&bridge, &app, cx));
+        let shell = window.root(&mut vcx).unwrap().read_with(&vcx, |root, _| {
+            root.view().clone().downcast::<ShellView>().unwrap()
+        });
+        let user = tempfile::tempdir().unwrap();
+        std::fs::write(
+            user.path().join("app.toml"),
+            "[blotter]\nstale_after = \"2m\"\n",
+        )
+        .unwrap();
+        let candidate = Config::load(&ConfigSources {
+            builtin,
+            desk: None,
+            user: Some(user.path().to_path_buf()),
+        });
+        shell
+            .read_with(&vcx, |s, _| s.app().clone())
+            .update(&mut vcx, |a, cx| a.apply_reload_for_test(candidate, cx));
+        vcx.run_until_parked();
+        assert_eq!(
+            bridge.calibration.stale_after(),
+            Duration::from_secs(120),
+            "the calibration tiles' shared threshold follows the reload"
         );
     }
 

@@ -48,6 +48,14 @@ pub struct CardModel {
     pub status: SharedString,
     /// The status line whole.
     pub status_full: SharedString,
+    /// `status` split for a source whose publication is older than
+    /// `stale_after`: its leading `HH:MM:SS` and the rest of the (cut)
+    /// line, so paint shows the time italic in the stale tone and the rest
+    /// in the card's own. `None` for every other card, and for a stale
+    /// source with no run time (nothing to turn): `status` paints whole.
+    pub stale_time: Option<(SharedString, SharedString)>,
+    /// The result's tone. A stale source keeps it: its documents are old,
+    /// which its time says; its result is not wrong.
     pub tone: Tone,
     pub cursor: bool,
     /// An end of the preview edge.
@@ -125,6 +133,10 @@ pub struct ModelInput<'a> {
     /// is always the filter's own. As the upload time, an annotation on
     /// the engine's result, never a change to it.
     pub seeded_at: Option<(&'a str, DateTime<Utc>)>,
+    /// The source stages whose publication in hand is older than the
+    /// shared `stale_after`, by the clock or by the stale timer's fire:
+    /// each has its status time split out (`CardModel::stale_time`).
+    pub stale_sources: &'a BTreeSet<StageName>,
     pub layout: Layout,
     pub clock: Clock,
     pub version: u64,
@@ -140,6 +152,7 @@ pub fn build(input: ModelInput<'_>) -> GraphModel {
         preview_edge,
         uploaded_at,
         seeded_at,
+        stale_sources,
         layout,
         clock,
         version,
@@ -169,12 +182,24 @@ pub fn build(input: ModelInput<'_>) -> GraphModel {
             }
             _ => status_full,
         };
+        let status = shorten(&status_full);
+        // The stale source's run time, split off the cut line for its own
+        // paint; a source with no run time has no time to turn.
+        let stale_time = stale_sources
+            .contains(name)
+            .then(|| result.and_then(|r| r.ran_at).map(|t| clock.hms(t)))
+            .flatten()
+            .and_then(|time| {
+                let rest = status.strip_prefix(time.as_str())?;
+                Some((time.into(), rest.to_string().into()))
+            });
         cards.push(CardModel {
             stage: card.stage.clone(),
             title: card.stage.clone().into(),
             detail: detail(&stage.kind).into(),
-            status: shorten(&status_full).into(),
+            status: status.into(),
             status_full: status_full.into(),
+            stale_time,
             tone: tone(result, is_waiting),
             cursor: cursor == Some(name),
             preview: is_preview_end(name),
@@ -379,6 +404,7 @@ mod tests {
         preview_edge: Option<(&'a str, &'a str)>,
         uploaded_at: Option<DateTime<Utc>>,
         seeded_at: Option<(&'a str, DateTime<Utc>)>,
+        stale_sources: BTreeSet<StageName>,
     }
 
     impl<'a> Scene<'a> {
@@ -392,6 +418,7 @@ mod tests {
                 preview_edge: None,
                 uploaded_at: None,
                 seeded_at: None,
+                stale_sources: BTreeSet::new(),
             }
         }
 
@@ -405,6 +432,7 @@ mod tests {
                 preview_edge: self.preview_edge,
                 uploaded_at: self.uploaded_at,
                 seeded_at: self.seeded_at,
+                stale_sources: &self.stale_sources,
                 layout: layout_of(self.pipeline),
                 clock: Clock::utc(),
                 version: 7,
@@ -426,6 +454,57 @@ mod tests {
             .iter()
             .find(|e| e.from == from && e.to == to)
             .unwrap_or_else(|| panic!("no edge {from} -> {to}"))
+    }
+
+    /// A source in `stale_sources` has its status time split out for the
+    /// stale paint and keeps its result's tone; a source with no run time
+    /// has nothing to split, and no other card is touched.
+    #[test]
+    fn a_stale_source_splits_its_status_time_and_keeps_its_tone() {
+        let pipeline = builtin_pipeline();
+        let mut scene = Scene::new(&pipeline);
+        scene.results = results(vec![
+            result("chain", StageStatus::Ok, true, "2 docs"),
+            result(
+                "dividends",
+                StageStatus::Failed("no rows".into()),
+                true,
+                "no rows",
+            ),
+            result("parity", StageStatus::Ok, true, "6 strikes"),
+        ]);
+        let fresh = scene.build();
+        assert!(fresh.cards.iter().all(|c| c.stale_time.is_none()));
+
+        scene.stale_sources = ["chain", "dividends", "rates"]
+            .into_iter()
+            .map(String::from)
+            .collect();
+        let m = scene.build();
+        let chain = card(&m, "chain");
+        assert_eq!(
+            chain.stale_time,
+            Some(("09:30:15".into(), " \u{b7} 2 docs".into()))
+        );
+        assert_eq!(chain.status.as_ref(), "09:30:15 \u{b7} 2 docs");
+        assert_eq!(chain.tone, Tone::Plain, "the card's tone is its result's");
+        let dividends = card(&m, "dividends");
+        assert_eq!(dividends.tone, Tone::Failed, "a failed source stays failed");
+        assert_eq!(
+            dividends.stale_time,
+            Some(("09:30:15".into(), " \u{b7} no rows".into()))
+        );
+        assert_eq!(
+            card(&m, "rates").stale_time,
+            None,
+            "not run: no time to turn stale"
+        );
+        assert_eq!(card(&m, "rates").status.as_ref(), "not run");
+        assert_eq!(
+            card(&m, "parity").stale_time,
+            None,
+            "a stage downstream is not a source"
+        );
     }
 
     /// The upload time rides the publish card's status after the engine's

@@ -217,6 +217,8 @@ pub(super) struct CardIds {
     /// The port element on the card's right edge, and its selector.
     pub(super) port: ElementId,
     pub(super) port_selector: SharedString,
+    /// The status time's own run while the source is stale.
+    pub(super) stale_selector: SharedString,
     /// The stage name as the pointer handlers and the drag payload carry
     /// it: a handle clone per frame, never a new string.
     pub(super) stage: SharedString,
@@ -241,6 +243,7 @@ impl Chrome {
                     tip_selector: format!("tip-calibration-card-{tile}-{}", c.stage).into(),
                     port: ElementId::Name(format!("calibration-port-{tile}-{}", c.stage).into()),
                     port_selector: format!("calibration-port-{tile}-{}", c.stage).into(),
+                    stale_selector: format!("calibration-stale-time-{tile}-{}", c.stage).into(),
                     stage: SharedString::from(c.stage.clone()),
                 })
                 .collect(),
@@ -623,7 +626,9 @@ struct CardHooks<'a> {
 
 /// One card at its place less the scroll: the stage name, its kind and
 /// detail, its status line (the whole line in a tooltip when it was
-/// cut). The tone colors the border and the status; the cursor's card
+/// cut). The tone colors the border and the status; a stale source's
+/// status time paints as its own run, italic in the stale tone, the rest
+/// of the line in the card's; the cursor's card
 /// takes the ring and the list's active fill; a preview end a dashed
 /// ring; a card failing the filter paints dimmed. A left press is the
 /// cursor (a second, `enter`), a right press the menu at the pointer; the
@@ -728,14 +733,37 @@ fn render_card(
                 .truncate()
                 .child(card.detail.clone()),
         )
-        .child(
-            div()
+        .child(match &card.stale_time {
+            Some((time, rest)) => {
+                let stale_selector = ids.stale_selector.clone();
+                h_flex()
+                    .text_xs()
+                    .min_w_0()
+                    .child(
+                        div()
+                            .flex_none()
+                            .italic()
+                            .text_color(card_ink(Tone::Stale, theme).1)
+                            .debug_selector(move || stale_selector.to_string())
+                            .child(time.clone()),
+                    )
+                    .child(
+                        div()
+                            .min_w_0()
+                            .text_color(status)
+                            .truncate()
+                            .child(rest.clone()),
+                    )
+                    .into_any_element()
+            }
+            None => div()
                 .text_xs()
                 .text_color(status)
                 .when(card.tone == Tone::Stale, |el| el.italic())
                 .truncate()
-                .child(card.status.clone()),
-        )
+                .child(card.status.clone())
+                .into_any_element(),
+        })
 }
 
 /// The port down a card's right edge: a strip marked by a dot at the

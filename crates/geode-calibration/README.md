@@ -169,8 +169,8 @@ pipeline is a warning, a structural error danger), the newest source
 publication time among the documents in hand as `{dataset} HH:MM` on the
 display clock (`Sources::times`, from each answer's provenance; rebuilt
 when a source answers, cleared with the documents on a flip or a pipeline
-switch, and dropped with a source a push removes; never painted stale in
-this part — the per-card `stale_after` timer is Part 3's), link chips, the
+switch, and dropped with a source a push removes; in the warning text tone
+once that source is older than `stale_after`, see below), link chips, the
 health chip for the source stages' datasets, the `⋯` trigger (which opens
 the action menu, as `.` does) and the shell's ×. The menu hangs from the
 header's right edge (one a right press opened hangs from the pointer in
@@ -188,7 +188,10 @@ ring, `Gate` the warning color dashed, `Preview` the ring dashed, `Quiet`
 the border). Over it one absolutely placed card per stage
 (`calibration-card-{tile}-{stage}`): the stage name, `{kind} · {detail}`,
 the status line; the `Tone` colors the border and the status (failed
-danger, held warning, waiting info, stale muted and italic); the cursor's
+danger, held warning, waiting info, stale muted and italic); a source
+whose publication is older than `stale_after` paints its status time as
+its own run, italic in the stale tone, the rest of the line and the
+border in the card's own tone (`CardModel::stale_time`); the cursor's
 card takes the ring and the list's active fill; a card failing the filter
 paints at reduced opacity; a status cut to `STATUS_CHARS` carries the
 whole line in a tooltip; a strip down the card's right edge, marked by a
@@ -610,6 +613,20 @@ stays. The model is rebuilt once per push.
   forgotten under a config push as a status notice. A menu row that
   cannot act says why in its lane, and a pick on it gives that reason as
   the notice and keeps the menu.
+- A source whose publication in hand is older than `stale_after`
+  (`[blotter] stale_after`, the threshold the blotter and the market-data
+  panels share, pushed by the app through `CalibrationFactory::
+  set_stale_after` at startup and on every settings reload) paints its
+  card's status time italic in the stale tone, and the header's time takes
+  the warning tone when that source is the newest. The verdict is a
+  comparison with the wall clock or the tile's `StaleTimer` having fired
+  for that time, armed from `Sources::times` whenever a source answers,
+  the documents clear, a push drops a source or the threshold changes,
+  and dropped while hidden; so an idle tile turns stale on time, with no
+  delivery behind it, and a republished source arrives fresh (the re-arm
+  forgets the old verdict). The card's own tone is its result's: old
+  documents, not a wrong fit. A source with no run time has no time to
+  turn; the header still says so.
 
 ## Invariants
 
@@ -618,8 +635,10 @@ stays. The model is rebuilt once per push.
   It always carries `view` (`graph`; `fit` in the fit view), so the fit
   view's tables resolve only there.
 - The model is rebuilt when the pipeline, the results, the waiting
-  sources, the cursor, the filter or the measured viewport change, never
-  per frame; paint reads it and the strings prepared beside it (the card
+  sources, the stale sources, the cursor, the filter or the measured
+  viewport change, never per frame (a stale wake-up notifies, and the
+  tile's self-observer rebuilds once when a source's verdict moved,
+  `stale_moved`); paint reads it and the strings prepared beside it (the card
   element names, the caption texts, the footer hints) and formats
   nothing. The edge canvas builds its paths per paint from the model's
   dozen edges; nothing else allocates per frame beyond the element tree.

@@ -3,10 +3,11 @@
 //! [`CalibrationContent`] is each tile's door for keys, commands and
 //! deliveries.
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::collections::BTreeMap;
 use std::rc::Rc;
 use std::sync::Arc;
+use std::time::Duration;
 
 use geode_core::calibration::{Pipelines, StageName};
 use geode_core::config::{Diagnostic, Layer, LayerDoc, MergedDoc};
@@ -204,6 +205,11 @@ context = "calibration && view == fit && mode == insert"
 "escape" = "calibration::cancel"
 "#;
 
+/// The source-card stale threshold a factory holds until the app pushes
+/// `[blotter] stale_after` (`set_stale_after`): the blotter's own default,
+/// since the threshold is the one shared by every feed-reading tile.
+pub const DEFAULT_STALE_AFTER: Duration = Duration::from_secs(15 * 60);
+
 /// What the tile reads out of the configuration, pushed whole by the app on
 /// startup and on every reload so a tile never reads a half-updated one.
 #[derive(Clone)]
@@ -278,12 +284,16 @@ pub fn inherited_stages(layers: &[LayerDoc]) -> BTreeMap<StageName, Layer> {
 }
 
 /// What every tile of the factory shares: the data handle, the config last
-/// pushed and the live tiles it is pushed to.
+/// pushed, the stale threshold and the live tiles both are pushed to.
 pub(crate) struct Shared {
     /// The tile's door to the data tier: document reads, runs and
     /// publishes go through it.
     pub(crate) data: DataHandle,
     pub(crate) config: RefCell<Option<CalibrationConfig>>,
+    /// How old a source publication may be before its card's time and the
+    /// header's time paint stale: `[blotter] stale_after`, pushed by the
+    /// app at startup and on every reload (`set_stale_after`).
+    pub(crate) stale_after: Cell<Duration>,
     tiles: RefCell<Vec<WeakEntity<CalibrationTile>>>,
 }
 
@@ -402,6 +412,7 @@ impl CalibrationFactory {
             shared: Rc::new(Shared {
                 data,
                 config: RefCell::new(None),
+                stale_after: Cell::new(DEFAULT_STALE_AFTER),
                 tiles: RefCell::new(Vec::new()),
             }),
         }
@@ -417,14 +428,35 @@ impl CalibrationFactory {
     /// the tile reads the config just stored.
     pub fn set_config(&self, config: CalibrationConfig, cx: &mut App) {
         *self.shared.config.borrow_mut() = Some(config);
-        let live: Vec<Entity<CalibrationTile>> = {
-            let mut tiles = self.shared.tiles.borrow_mut();
-            tiles.retain(|t| t.upgrade().is_some());
-            tiles.iter().filter_map(WeakEntity::upgrade).collect()
-        };
-        for tile in live {
+        for tile in self.live_tiles() {
             tile.update(cx, |t, cx| t.config_changed(cx));
         }
+    }
+
+    /// The stale threshold every tile of this factory reads.
+    pub fn stale_after(&self) -> Duration {
+        self.shared.stale_after.get()
+    }
+
+    /// Store the stale threshold (`[blotter] stale_after`) and, when it
+    /// changed, tell every live tile, which re-arms its wake-ups at the new
+    /// deadlines and re-reads its source times against it; nothing is
+    /// pushed for an unchanged value.
+    pub fn set_stale_after(&self, after: Duration, cx: &mut App) {
+        if self.shared.stale_after.replace(after) == after {
+            return;
+        }
+        for tile in self.live_tiles() {
+            tile.update(cx, |t, cx| t.stale_after_changed(cx));
+        }
+    }
+
+    /// The tiles still open, with the closed ones pruned; the borrow ends
+    /// before any tile is updated.
+    fn live_tiles(&self) -> Vec<Entity<CalibrationTile>> {
+        let mut tiles = self.shared.tiles.borrow_mut();
+        tiles.retain(|t| t.upgrade().is_some());
+        tiles.iter().filter_map(WeakEntity::upgrade).collect()
     }
 }
 

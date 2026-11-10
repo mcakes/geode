@@ -4229,8 +4229,14 @@ is the tile's, else its own. The header reads `Calibration · <underlying>`
 and, while a pipeline is shown, a muted `<n> stages · <k> fits`, then the
 shared cluster (the mode icon, the config's findings as notices, the newest
 source publication time among the documents in hand as `<dataset> HH:MM`,
-cleared with the documents on a flip and never painted stale in this part,
-link chips, the health chip for the source stages' datasets, `⋯` and ×). The pipeline
+cleared with the documents on a flip and in the warning tone once that
+source is older than `[blotter] stale_after`,
+link chips, the health chip for the source stages' datasets, `⋯` and ×). A
+source card whose publication is older than the threshold paints its status
+time italic in the stale tone, the rest of the card in its own; the tile
+arms the shared stale timer at each source time plus the threshold, so an
+idle tile turns stale on time, a republished source arrives fresh, and a
+reload that changes the threshold re-arms every open tile. The pipeline
 shown is the session's `pipeline`, else the document's first; `:pipeline
 <name>` switches (`unknown pipeline '<name>'` otherwise), dropping the old
 pipeline's results, documents and watches and a cursor the new one lacks.

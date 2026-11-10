@@ -343,6 +343,32 @@ impl Harness {
         })
     }
 
+    /// The status line's time split out for a source older than
+    /// `stale_after` (painted italic in the stale tone), `None` otherwise.
+    pub(super) fn card_stale_time(
+        &self,
+        vcx: &gpui::VisualTestContext,
+        stage: &str,
+    ) -> Option<String> {
+        self.tile.read_with(vcx, |t, _| {
+            t.model()
+                .expect("a pipeline is shown")
+                .cards
+                .iter()
+                .find(|c| c.stage == stage)
+                .unwrap_or_else(|| panic!("{stage} has no card"))
+                .stale_time
+                .as_ref()
+                .map(|(time, _)| time.to_string())
+        })
+    }
+
+    /// Whether the header's source time run reads stale; `None` with no
+    /// document in hand.
+    pub(super) fn header_time_stale(&self, vcx: &gpui::VisualTestContext) -> Option<bool> {
+        self.tile.read_with(vcx, |t, _| t.header_time_stale())
+    }
+
     pub(super) fn footer(&self, vcx: &gpui::VisualTestContext) -> String {
         self.tile.read_with(vcx, |t, _| {
             t.model().map(|m| m.footer.to_string()).unwrap_or_default()
@@ -750,6 +776,134 @@ fn the_header_shows_the_newest_source_time_and_clears_on_a_flip(cx: &mut gpui::T
     assert_eq!(h.header_time(&vcx), None, "the flip cleared it");
     h.load(&mut vcx, "NDX");
     assert_eq!(h.header_time(&vcx).as_deref(), Some("option_chain 15:30"));
+}
+
+/// A source card's time turns stale per `stale_after` (`[blotter]
+/// stale_after`, pushed by the app through the factory): a source whose
+/// publication is already older than the threshold when it arrives paints
+/// stale at once, by the clock, while the card's own tone stays its
+/// result's; one that crosses the threshold while the tile is idle turns
+/// stale at its own wake-up, with no delivery or other event behind it
+/// (the wall clock barely moves under the test clock, so only the wake-up
+/// can turn it), and the header's time with it once the newest source is
+/// stale. A republished source arrives fresh: the re-arm forgets the old
+/// verdict, so a fresh delivery never paints stale. A longer threshold
+/// pushed by a reload re-reads every source against it.
+#[gpui::test]
+fn a_source_older_than_stale_after_paints_stale_and_a_fresh_publication_clears_it(
+    cx: &mut gpui::TestAppContext,
+) {
+    let (h, mut vcx) = open_spx(cx);
+    let after = h.factory.stale_after();
+    assert_eq!(
+        after,
+        Duration::from_secs(15 * 60),
+        "the blotter's default until the app pushes one"
+    );
+    let now = Utc::now();
+    let rfc = |t: chrono::DateTime<Utc>| t.to_rfc3339_opts(chrono::SecondsFormat::Secs, true);
+    // The chain and the curve published now, the dividends two thresholds ago.
+    let old = now - chrono::Duration::from_std(after * 2).unwrap();
+    for (dataset, at) in [
+        ("option_chain", now),
+        ("dividend_schedule", old),
+        ("rate_curve", now),
+    ] {
+        let reqs = h.requests();
+        let read = docs(&reqs)[0];
+        assert_eq!(read.dataset, dataset);
+        h.answer_doc(&mut vcx, read.tag, snapshot_at(dataset, "SPX", &rfc(at)));
+    }
+    let reqs = h.requests();
+    let run = calibrates(&reqs)[0];
+    h.deliver(
+        &mut vcx,
+        Delivery::Calibration(run_outcome(
+            KEY,
+            run.tag,
+            vec![
+                result("chain", "2 docs"),
+                result("dividends", "2 divs"),
+                result("rates", "1 curve"),
+            ],
+        )),
+    );
+    assert_eq!(h.card_status(&vcx, "dividends"), "09:30:15 \u{b7} 2 divs");
+    assert_eq!(
+        h.card_stale_time(&vcx, "dividends").as_deref(),
+        Some("09:30:15"),
+        "older than stale_after on arrival: stale by the clock"
+    );
+    assert_eq!(
+        h.card_tone(&vcx, "dividends"),
+        Tone::Plain,
+        "the card's own tone is its result's"
+    );
+    assert_eq!(h.card_stale_time(&vcx, "chain"), None);
+    assert_eq!(h.card_stale_time(&vcx, "rates"), None);
+    assert_eq!(
+        h.header_time_stale(&vcx),
+        Some(false),
+        "the newest source, the chain, is fresh"
+    );
+    h.draw(&mut vcx);
+    assert!(
+        vcx.debug_bounds("calibration-stale-time-7-dividends")
+            .is_some(),
+        "the stale time is painted as its own run"
+    );
+    assert!(vcx.debug_bounds("calibration-stale-time-7-chain").is_none());
+
+    // Idle: the chain's own wake-up turns it, at source time plus stale_after.
+    vcx.executor().advance_clock(after - Duration::from_secs(5));
+    vcx.run_until_parked();
+    assert_eq!(h.card_stale_time(&vcx, "chain"), None, "not yet");
+    vcx.executor().advance_clock(Duration::from_secs(10));
+    vcx.run_until_parked();
+    assert_eq!(
+        h.card_stale_time(&vcx, "chain").as_deref(),
+        Some("09:30:15"),
+        "turned stale with no other event"
+    );
+    assert_eq!(
+        h.card_stale_time(&vcx, "rates").as_deref(),
+        Some("09:30:15")
+    );
+    assert_eq!(h.card_tone(&vcx, "chain"), Tone::Plain);
+    assert_eq!(h.header_time_stale(&vcx), Some(true));
+    h.draw(&mut vcx);
+    assert!(vcx.debug_bounds("calibration-stale-time-7-chain").is_some());
+
+    // The chain republishes, a minute newer: fresh, with a wake-up pending.
+    h.publish(&mut vcx, "option_chain", &["SPX"]);
+    let reqs = h.requests();
+    let read = docs(&reqs)[0];
+    assert_eq!(read.dataset, "option_chain");
+    let later = now + chrono::Duration::seconds(60);
+    h.answer_doc(
+        &mut vcx,
+        read.tag,
+        snapshot_at("option_chain", "SPX", &rfc(later)),
+    );
+    assert_eq!(
+        h.card_stale_time(&vcx, "chain"),
+        None,
+        "a fresh delivery never paints stale"
+    );
+    assert_eq!(h.header_time_stale(&vcx), Some(false));
+    assert_eq!(
+        h.card_stale_time(&vcx, "dividends").as_deref(),
+        Some("09:30:15"),
+        "the old source is still old"
+    );
+    assert!(h.tile.read_with(&vcx, |t, _| t.stale_timer.is_armed()));
+
+    // A reload lengthening the threshold past the dividends' age: nothing
+    // is stale against it, and the wake-ups are re-armed at it.
+    vcx.update(|_, cx| h.factory.set_stale_after(after * 4, cx));
+    vcx.run_until_parked();
+    assert_eq!(h.card_stale_time(&vcx, "dividends"), None);
+    assert!(h.tile.read_with(&vcx, |t, _| t.stale_timer.is_armed()));
 }
 
 /// A run the data handle refuses (its queue full) is a status notice; the
