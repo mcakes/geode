@@ -44390,6 +44390,20 @@ run_mutation "calibration fit: evaluate never rewrites results" \
   geode-calibration \
   l_steps_one_bp_submits_evaluate_and_the_answer_paints_the_draft_curve
 
+# A dropped draft (reverted, stepped back onto the filter) takes its
+# answer with it: an evaluation still out must land on nothing. Painting
+# it would show a dashed curve with no draft behind it.
+run_mutation "calibration fit: a dropped draft takes its answer with it" \
+  crates/geode-calibration/src/tile/fit.rs \
+  '        if self.fit_view().is_none_or(|v| v.draft.is_none()) {
+            return;
+        }' \
+  '        if self.fit_view().is_none() {
+            return;
+        }' \
+  geode-calibration \
+  a_late_evaluate_answer_after_revert_paints_nothing
+
 if [[ -n "$changed_ref" ]]; then
   echo "skipped $skipped entries whose files are unchanged since $changed_ref"
 fi
