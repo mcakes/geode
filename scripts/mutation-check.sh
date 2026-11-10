@@ -44404,6 +44404,38 @@ run_mutation "calibration fit: a dropped draft takes its answer with it" \
   geode-calibration \
   a_late_evaluate_answer_after_revert_paints_nothing
 
+# Below FIT_MIN_W_REM only the focused side of the fit view paints: a
+# body that always read as wide would squeeze the chart beside the pane
+# in a narrow tile and tab would hide nothing.
+run_mutation "calibration fit paint: the pane hides below the minimum width" \
+  crates/geode-calibration/src/tile/fitpaint.rs \
+  '        self.viewport.width >= FIT_MIN_W_REM * self.viewport.rem' \
+  '        true' \
+  geode-calibration \
+  a_narrow_tile_shows_one_side_and_tab_swaps
+
+# A chip press steps its own row's parameter: the cursor lands there
+# first. Without that the press would step whichever row the keys last
+# left the cursor on.
+run_mutation "calibration fit paint: a chip press steps its own row" \
+  crates/geode-calibration/src/tile/pointer.rs \
+  '        self.set_param_cursor(index, cx);
+        self.fit_step(if forward { 1 } else { -1 }, cx);' \
+  '        self.fit_step(if forward { 1 } else { -1 }, cx);' \
+  geode-calibration \
+  clicking_a_value_chip_steps_and_shift_click_steps_back
+
+# A double press on a kalman_fit card opens the fit view here rather than
+# asking the shell: the test holds the route to open_fit.
+run_mutation "calibration pointer: a double press on a fit card opens the view" \
+  crates/geode-calibration/src/tile/pointer.rs \
+  '        if self.cursor_opens_fit() {
+            if let Err(reason) = self.open_fit(stage, window, cx) {' \
+  '        if false {
+            if let Err(reason) = self.open_fit(stage, window, cx) {' \
+  geode-calibration \
+  double_clicking_a_fit_card_opens_the_view
+
 if [[ -n "$changed_ref" ]]; then
   echo "skipped $skipped entries whose files are unchanged since $changed_ref"
 fi
