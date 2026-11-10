@@ -11,3 +11,10 @@ bench = false
 [dependencies]
 chrono = "0.4.42"
 geode-core.workspace = true
+
+[dev-dependencies]
+criterion = "0.8.2"
+
+[[bench]]
+name = "evaluate"
+harness = false

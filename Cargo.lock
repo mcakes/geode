@@ -2570,6 +2570,7 @@ name = "geode-calibration"
 version = "0.1.0"
 dependencies = [
  "chrono",
+ "criterion",
  "geode-chart",
  "geode-core",
  "geode-data",
@@ -2795,6 +2796,7 @@ name = "geode-pricing"
 version = "0.1.0"
 dependencies = [
  "chrono",
+ "criterion",
  "geode-core",
 ]
 
