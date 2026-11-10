@@ -19,11 +19,15 @@
 //! A config push (`config_changed`) keeps the results and the documents:
 //! a stage whose definition changed, and every stage downstream of it,
 //! paints stale until its next outcome, and only a source stage's change
-//! asks the documents again.
+//! asks the documents again. A run, seed or publish out across the push
+//! was computed over the old definition: its tag is forgotten so the late
+//! answer is dropped, the user lane's under a notice saying so.
 //!
 //! An `Evaluate` answer (the fit view's draft curve) is routed apart: it
 //! is matched against its own tag and handed to `fit::deliver_evaluate`,
-//! and never merges into the results.
+//! and never merges into the results. A `Seed` answer merges as any
+//! outcome does and then consumes the draft it came from
+//! (`seed_answered`), noting the time on the stage until its next outcome.
 
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::rc::Rc;
@@ -53,6 +57,11 @@ use crate::core::model::{ModelInput, build};
 
 /// The run refusal's notice: the data handle's calibration queue is full.
 pub const QUEUE_FULL: &str = "calibration queue full";
+
+/// A seed or a publish out when a config push staled its stage: the
+/// answer is dropped when it lands, and the trader learns at the push.
+pub const SEED_STALE: &str = "seed answered after the stage changed \u{2014} run again";
+pub const PUBLISH_STALE: &str = "publish answered after the stage changed \u{2014} run again";
 
 /// The source documents in hand and what is still owed.
 #[derive(Default)]
@@ -270,6 +279,10 @@ impl CalibrationTile {
                 .as_ref()
                 .map(|(from, to)| (from.as_str(), to.as_str())),
             uploaded_at: self.uploaded_at,
+            seeded_at: self
+                .seeded_at
+                .as_ref()
+                .map(|(stage, at)| (stage.as_str(), *at)),
             layout: placed,
             clock: self.clock(cx),
             version: self.model_version,
@@ -317,7 +330,11 @@ impl CalibrationTile {
     /// The push itself submits no run; the next publication or `r` runs.
     /// A run still out when a stage went stale is forgotten (its tag
     /// dropped), since its answer was computed over the old definition and
-    /// would repaint the stale card as current.
+    /// would repaint the stale card as current. So is a seed whose stage
+    /// went stale, and a publish out while any stage did (its rows were
+    /// rasterized over the old definition): the flight ends here, under a
+    /// status notice naming it, so the trader learns at the push rather
+    /// than waiting on an answer that will be dropped.
     ///
     /// A pipeline the reader dropped compares nothing: the held graph and
     /// its results stand under the finding's notice (`graph_pipeline`),
@@ -356,6 +373,21 @@ impl CalibrationTile {
             // publication or `r` runs over the new definition.
             if !found.stale.is_empty() {
                 self.last_run_tag = None;
+                // The user lane too: a seed of a stage that changed, or a
+                // publish of anything, answers for the old definition.
+                let seed_stale = self
+                    .seeding
+                    .as_ref()
+                    .is_some_and(|s| found.stale.contains(&s.stage));
+                if seed_stale {
+                    self.seeding = None;
+                    self.last_user_tag = None;
+                    self.run_notice = Some(Notice::status(SEED_STALE));
+                }
+                if self.publishing.take().is_some() {
+                    self.last_user_tag = None;
+                    self.run_notice = Some(Notice::status(PUBLISH_STALE));
+                }
             }
             // A source gone takes its documents and its wait with it: a
             // wait on a stage the pipeline lacks would hold every run.
@@ -447,6 +479,8 @@ impl CalibrationTile {
         self.requery_due = false;
         self.fetch = Fetch::Idle;
         self.publishing = None;
+        self.seeding = None;
+        self.seeded_at = None;
         self.uploads.clear();
         self.uploading = Default::default();
         self.uploaded_at = None;
@@ -855,7 +889,10 @@ impl CalibrationTile {
     /// a refused or failed request: its reason is a header notice, never a
     /// card. Otherwise the stages delivered replace their results and
     /// every other card stands. A publish's answer then sends its rows on;
-    /// rows on any other action are not a publish's and go nowhere.
+    /// rows on any other action are not a publish's and go nowhere. A
+    /// seed's answer consumes its draft (`seed_answered`). The seed time
+    /// is an annotation on the last outcome, not a result: the next
+    /// outcome touching its stage takes it off.
     pub fn deliver_calibration(&mut self, outcome: CalibrationOutcome, cx: &mut Context<Self>) {
         if let RunAction::Evaluate { .. } = outcome.action {
             self.deliver_evaluate(outcome);
@@ -889,15 +926,26 @@ impl CalibrationTile {
             Some(reason) => self.run_notice = Some(Notice::danger(reason)),
             None => {
                 self.run_notice = None;
+                if self
+                    .seeded_at
+                    .as_ref()
+                    .is_some_and(|(seeded, _)| stages.iter().any(|s| s.name == *seeded))
+                {
+                    self.seeded_at = None;
+                }
                 for stage in stages {
                     self.results.insert(stage.name.clone(), stage);
                 }
             }
         }
-        if let RunAction::Publish { .. } = action {
+        match &action {
             // A failed publish has nothing to send; the flight is over
             // either way.
-            self.publish_answered(if failed { None } else { publish_rows }, cx);
+            RunAction::Publish { .. } => {
+                self.publish_answered(if failed { None } else { publish_rows }, cx);
+            }
+            RunAction::Seed { stage, .. } => self.seed_answered(stage, tag, failed),
+            RunAction::Run { .. } | RunAction::Evaluate { .. } => {}
         }
         self.rebuild_model(cx);
         // The fit view reads the filter and the points off the results; a
@@ -905,6 +953,30 @@ impl CalibrationTile {
         self.touch_fit();
         self.evaluate_if_due(cx);
         cx.notify();
+    }
+
+    /// The seed's answer landed under its tag (its stages already merged,
+    /// or the request failed with its notice set): the flight is over.
+    /// A request that failed replaced nothing, so the draft stands for
+    /// the next try. A seeded stage the engine failed stands as its card
+    /// says, under a danger notice, the draft kept too. Otherwise the
+    /// filter now holds the draft's values: the draft and its curve go,
+    /// and the time trails the card and the pane until the next outcome
+    /// touches the stage. Never written into `results`.
+    fn seed_answered(&mut self, stage: &str, tag: u64, failed: bool) {
+        if self.seeding.as_ref().is_none_or(|s| s.tag != tag) {
+            return;
+        }
+        self.seeding = None;
+        if failed {
+            return;
+        }
+        if let Some(StageStatus::Failed(reason)) = self.results.get(stage).map(|r| &r.status) {
+            self.verb_notice = Some(Notice::danger(reason.clone()));
+            return;
+        }
+        self.drop_draft_of(stage);
+        self.seeded_at = Some((stage.to_string(), Utc::now()));
     }
 
     /// The sources whose watch moved since they were last asked.

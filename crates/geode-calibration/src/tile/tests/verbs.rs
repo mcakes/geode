@@ -132,7 +132,7 @@ fn menu() -> KeyContext {
 }
 
 /// `HH:MM:SS`, as the clock prints a time.
-fn is_hms(s: &str) -> bool {
+pub(super) fn is_hms(s: &str) -> bool {
     s.len() == 8
         && s.as_bytes()[2] == b':'
         && s.as_bytes()[5] == b':'
@@ -168,7 +168,7 @@ impl Harness {
     }
 
     /// A card's whole status line, as the tooltip and the footer show it.
-    fn card_status_full(&self, vcx: &gpui::VisualTestContext, stage: &str) -> String {
+    pub(super) fn card_status_full(&self, vcx: &gpui::VisualTestContext, stage: &str) -> String {
         self.tile.read_with(vcx, |t, _| {
             t.model()
                 .expect("a pipeline is shown")
@@ -648,6 +648,7 @@ fn the_menu_lists_the_verbs_with_live_chords_and_picks_dispatch(cx: &mut gpui::T
             "calibration::run_from",
             "calibration::run_all",
             "calibration::publish",
+            "calibration::seed",
             OPEN_STAGE,
             "calibration::connect",
             "calibration::disconnect",
@@ -670,6 +671,11 @@ fn the_menu_lists_the_verbs_with_live_chords_and_picks_dispatch(cx: &mut gpui::T
         h.menu_reason(&vcx, OPEN_STAGE),
         None,
         "the cursor is on a stage of a valid pipeline"
+    );
+    assert_eq!(
+        h.menu_reason(&vcx, "calibration::seed"),
+        Some("open a fit stage and edit a parameter".to_string()),
+        "the seed is the fit view's"
     );
     for id in [
         "calibration::connect",
@@ -719,23 +725,23 @@ fn the_menu_lists_the_verbs_with_live_chords_and_picks_dispatch(cx: &mut gpui::T
         Some("calibration::cancel")
     );
 
-    // The header's `⋯` opens the same menu; a press on `Connect…` (row 6;
+    // The header's `⋯` opens the same menu; a press on `Connect…` (row 7;
     // rows count the separators) closes it and runs the verb, which on
     // parity (its one port filled) is the connect refusal as a notice.
     h.click(&mut vcx, "calibration-menu-button-7");
     assert!(h.menu_open(&vcx).is_some(), "the trigger opens it");
-    h.click(&mut vcx, "calibration-menu-row-7-6");
+    h.click(&mut vcx, "calibration-menu-row-7-7");
     assert_eq!(h.menu_open(&vcx), None, "an enabled pick closes the menu");
     assert_eq!(
         h.notices(&vcx),
         vec!["parity has no open input".to_string()]
     );
-    // `Open stage` (row 5) is the shell's action: a pick closes the menu
+    // `Open stage` (row 6) is the shell's action: a pick closes the menu
     // and asks the shell through the frame rather than the tile's own
     // dispatch, which does not carry it.
     h.click(&mut vcx, "calibration-menu-button-7");
     assert!(h.requested_actions(&mut vcx).is_empty());
-    h.click(&mut vcx, "calibration-menu-row-7-5");
+    h.click(&mut vcx, "calibration-menu-row-7-6");
     assert_eq!(h.menu_open(&vcx), None, "an enabled pick closes the menu");
     assert_eq!(
         h.requested_actions(&mut vcx),

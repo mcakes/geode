@@ -42,6 +42,7 @@ impl CalibrationTile {
             // pipeline runs nothing, and the rows say so.
             pipeline: self.pipeline().is_some(),
             publish: self.publish_check(cx),
+            seed: self.seed_check(),
         })
     }
 

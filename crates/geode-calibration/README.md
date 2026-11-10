@@ -347,8 +347,8 @@ and drops its draft.
 | `i` | `param_type`: type a value |
 | `u` | `draft_undo`: undo the last draft edit |
 | `shift+r` | `draft_revert`: revert the draft |
-| `p` | `calibration::publish`, as on the graph |
-| `s` | `seed`: seed the filter |
+| `p` | `calibration::publish`, as on the graph; from the draft when the view holds one (see Run and publish) |
+| `s` | `seed`: `Replace the {stage} filter state with the draft? y/n`; `y` seeds the filter from the draft (see Run and publish) |
 | `v` | `residuals`: toggle the residual pane |
 | `tab` | `fit_pane`: the focused side, chart or pane. In a body narrower than `FIT_MIN_W_REM` (44 rem) only that side shows; at or above it both show and the ring marks it |
 | `.` | `calibration::menu`, as on the graph |
@@ -447,6 +447,54 @@ document and target, all three checked again at `y`; a change of
 underlying or pipeline withdraws an armed question unanswered, closes the
 menu and forgets the publish and uploads in flight with the rest, so `y`
 can never publish for an underlying the question did not name.
+
+With the fit view open on a draft, `p` (and `:publish`) asks `Publish
+{series} curve for {underlying} to {target} from draft? y/n`, `{series}`
+being the draft stage's, and the question captures the draft's parameters
+as they are then; `y` runs the same checks and one more — the view must
+still hold a draft of that stage at those parameters, by the draft's own
+tolerance (`draft_matches`), a view that left the stage or a draft dropped
+since (a reload that reshaped the stage) counting as changed — and sends
+`RunAction::Publish { from: Draft { stage, params } }` with what was
+captured, else refuses `draft changed — press p again` and sends nothing.
+The engine rasterizes every series with the draft standing in for its
+fit's filter, so the answer uploads as a filter publish's does; the draft
+is kept, since a publish changes no filter state. `p` is also refused
+`seed in flight` while a seed is out.
+
+`s` is the fit view's (`calibration::seed` reaching the graph by the
+palette is refused `open a fit stage first`): it asks `Replace the
+{stage} filter state with the draft? y/n`, refused `no draft to seed`
+while the view shows the filter's own values, `publish in flight` or
+`seed in flight` while a user action is out, and as a run is for a
+missing underlying or an owed source. `y` runs the checks again, requires
+the draft unchanged (`draft changed — press s again`) and sends
+`RunAction::Seed { stage, params }` on the user lane under the next tag,
+remembered as the seed in flight; the draft stands until the answer. The
+answer, matched by that tag, merges its stages into the results as any
+outcome does (the seeded stage and its downstream, in the engine's
+words), then drops that stage's draft and its curve wherever it is (the
+open view's or a parked one) and notes the time: the card's status line
+and the pane's `last run` row end `· seeded HH:MM:SS` through the app
+clock until the next outcome touching the stage, a flip or a pipeline
+switch takes it off. `seeded_at` is an annotation beside the results, as
+`uploaded_at` is, never written into them. A refused request (the
+`request` stage) is a danger notice that ends the flight with the draft
+kept; a seeded stage the engine failed stands as its card says, under a
+danger notice, the draft kept too. The menu's `Seed…` row is live only
+with the view open on a draft and the user lane free (`open a fit stage
+and edit a parameter` otherwise, else the key's own refusal).
+
+A seed or publish out when a config push lands is forgotten at the push
+when the stale set holds the seed's stage, or any stage while a publish is
+out (its rows were rasterized over the old definition): `last_user_tag`,
+`seeding` and `publishing` are cleared and the status notice `seed
+answered after the stage changed — run again` (or `publish answered after
+the stage changed — run again`) is set then, so the trader learns at once
+rather than when the answer lands; the late answer is dropped by the tag
+check and the stale cards stand until an outcome computed over the new
+definition. An `Evaluate` in flight blocks neither verb and is untouched
+by the rule: its tag is its own.
 
 The session table holds `underlying`, `pipeline` and `cursor`, each while
 set, then `drafts.<stage> = { params = [..], underlying = "<u>" }` for
@@ -557,9 +605,10 @@ stays. The model is rebuilt once per push.
   click on a notice whose finding is at `stages.<name>…` also lands the
   cursor on that card when the painted graph has it (see Pointer).
 - A verb's refusal as a warning notice (see Run and publish); an upload
-  failure as a danger notice. A menu row that cannot act says why in its
-  lane, and a pick on it gives that reason as the notice and keeps the
-  menu.
+  failure or a refused seed as a danger notice; a seed or publish
+  forgotten under a config push as a status notice. A menu row that
+  cannot act says why in its lane, and a pick on it gives that reason as
+  the notice and keeps the menu.
 
 ## Invariants
 
@@ -607,16 +656,25 @@ stays. The model is rebuilt once per push.
 - One popup at a time: a picker opening closes the menu and the filter
   field; the name field is blurred before it is dropped.
 - Only the latest request of each lane is listened for: a `Run` outcome
-  must carry the last run's tag, a publish the last user action's, so a
-  late run is never read as a publish answer; `publish_rows` are read only
-  off a `Publish` outcome.
-- Only a run's or a publish's outcome changes a stage's result. An
-  upload's answer counts toward the last publish and, when every document
-  landed, hands the time to the model (`ModelInput::uploaded_at`), which
-  trails it on the publish card; it never writes into the results. An
-  `Evaluate` answer (matched by `evaluate_tag` alone, the stage it names
-  being the view's) becomes the fit view's draft curve and never enters
-  the results either.
+  must carry the last run's tag, a publish or a seed the last user
+  action's, so a late run is never read as a publish answer;
+  `publish_rows` are read only off a `Publish` outcome.
+- A user-lane answer that lands after its stage changed is dropped with a
+  notice: a config push that stales a seed's stage, or any stage while a
+  publish is out, forgets the tag at the push and says so, and the stale
+  cards stand until an outcome computed over the new definition.
+- `y` sends the parameters the question captured or nothing: a publish
+  from a draft, or a seed, whose draft moved or went since the ask is
+  refused.
+- Only a run's, a seed's or a publish's outcome changes a stage's result.
+  An upload's answer counts toward the last publish and, when every
+  document landed, hands the time to the model (`ModelInput::uploaded_at`),
+  which trails it on the publish card; a seed's answer hands its time the
+  same way (`seeded_at`), trailed on the seeded card and the pane's last
+  run row until the next outcome touching the stage; neither writes into
+  the results. An `Evaluate` answer (matched by `evaluate_tag` alone, the
+  stage it names being the view's) becomes the fit view's draft curve and
+  never enters the results either.
 - The fit view's draft is the source of truth: the curve it paints is the
   engine's answer to the draft's parameters, kept until the next answer,
   and a draft back on the filter's values is no draft. Drafts die with

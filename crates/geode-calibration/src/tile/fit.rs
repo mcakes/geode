@@ -18,6 +18,15 @@
 //! the tile is hidden updates the draft and evaluates nothing (hidden
 //! tiles run nothing); one evaluation goes out on show.
 //!
+//! The draft leaves the view two ways, both through the y/n bar
+//! (`verbs`): `p` publishes from it and `s` seeds the filter with it.
+//! Each question captures the draft's parameters when it is armed
+//! (`draft_capture`), and `y` sends them only while the draft still holds
+//! them (`draft_matches`): a draft that moved or went in between is a
+//! refusal, never a publish or a seed of values nobody was asked about.
+//! A publish keeps the draft; a seed's answer consumes it
+//! (`data::seed_answered`), since the filter then holds its values.
+//!
 //! A draft parks in `drafts` when the view leaves its stage (`]`, `[`,
 //! `escape`) and comes back when the view returns, evaluated again so its
 //! curve repaints. Every draft is bound to the underlying it was edited
@@ -35,8 +44,8 @@ use std::sync::Arc;
 
 use geode_chart::xy::XyModel;
 use geode_core::calibration::{
-    CalibrationOutcome, Fit, Pipeline, REQUEST_STAGE, RunAction, Stage, StageKind, StageName,
-    StagePayload, StageStatus, TermPoints,
+    CalibrationOutcome, Fit, Pipeline, PublishSource, REQUEST_STAGE, RunAction, Stage, StageKind,
+    StageName, StagePayload, StageStatus, TermPoints,
 };
 use geode_core::document::DocumentRows;
 use geode_tile::notice::Notice;
@@ -416,13 +425,54 @@ impl CalibrationTile {
     /// The open view's draft and its curve go, and nothing is owed for
     /// it. An evaluation still out keeps its tag: `deliver_evaluate`
     /// paints only for a present draft, so its answer lands on nothing.
-    fn drop_draft(&mut self) {
+    pub(super) fn drop_draft(&mut self) {
         if let Some(v) = self.fit_view_mut() {
             v.draft = None;
             v.draft_fit = None;
             v.evaluate_due = false;
         }
         self.touch_fit();
+    }
+
+    /// The draft of `stage` goes wherever it is: the open view's when the
+    /// view is on the stage (`drop_draft`), else the parked one. A seed's
+    /// answer: the filter holds the draft's values now.
+    pub(super) fn drop_draft_of(&mut self, stage: &str) {
+        if self.fit_view().is_some_and(|v| v.stage == stage) {
+            self.drop_draft();
+        } else {
+            self.drafts.remove(stage);
+        }
+    }
+
+    /// The open view's stage and its draft's parameters as they stand:
+    /// what a question about the draft captures when it is armed. `None`
+    /// on the graph or while the view shows the filter's own values.
+    pub(super) fn draft_capture(&self) -> Option<(StageName, Vec<f64>)> {
+        let v = self.fit_view()?;
+        let draft = v.draft.as_ref()?;
+        Some((v.stage.clone(), draft.params.clone()))
+    }
+
+    /// The open view's draft as a publish source, with the series it
+    /// drafts (named in the question). `None` without a draft: the publish
+    /// is then the filter's.
+    pub(super) fn draft_source(&self) -> Option<(String, PublishSource)> {
+        let (stage, params) = self.draft_capture()?;
+        let pipeline = self.pipeline()?;
+        let series = series_of(pipeline.stage(&stage)?).to_string();
+        Some((series, PublishSource::Draft { stage, params }))
+    }
+
+    /// Whether the open view still holds a draft of `stage` at `params`,
+    /// by the draft's own notion of moved: `y`'s check that the parameters
+    /// a question captured are the draft's now. A view that left the stage
+    /// or a draft dropped since counts as changed.
+    pub(super) fn draft_matches(&self, stage: &str, params: &[f64]) -> bool {
+        self.fit_view()
+            .filter(|v| v.stage == stage)
+            .and_then(|v| v.draft.as_ref())
+            .is_some_and(|d| !d.differs_from(params))
     }
 
     /// A draft is being made or brought back: every draft is bound to the
@@ -1011,7 +1061,8 @@ impl CalibrationTile {
     }
 
     /// The pane's rows for the open view: the parameters (the draft's
-    /// values over the filter's), the separator and the stats.
+    /// values over the filter's), the separator and the stats, the last
+    /// run row trailing the seed time while the stage's filter is a seed's.
     pub(crate) fn fit_rows(&self, cx: &App) -> Vec<ParamRow> {
         let Some(v) = self.fit_view() else {
             return Vec::new();
@@ -1022,11 +1073,17 @@ impl CalibrationTile {
         let Some(stage) = pipeline.stage(&v.stage) else {
             return Vec::new();
         };
+        let seeded_at = self
+            .seeded_at
+            .as_ref()
+            .filter(|(seeded, _)| *seeded == v.stage)
+            .map(|(_, at)| *at);
         rows(
             stage,
             self.filter_of(&v.stage),
             v.draft.as_ref(),
             self.results.get(&v.stage).and_then(|r| r.ran_at),
+            seeded_at,
             &self.clock(cx),
         )
     }
@@ -1076,6 +1133,13 @@ impl CalibrationTile {
             "param_type" => self.open_typing(window, cx),
             "draft_undo" => self.fit_undo(cx),
             "draft_revert" => self.fit_revert(cx),
+            // Unbound on the graph; reached there by the palette alone,
+            // where the refusal names the view.
+            "seed" => {
+                if let Err(reason) = self.seed_verb(window, cx) {
+                    self.refuse(reason, cx);
+                }
+            }
             "residuals" => self.toggle_residuals(cx),
             "fit_pane" => self.toggle_pane(cx),
             _ => return false,

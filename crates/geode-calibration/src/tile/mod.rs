@@ -52,7 +52,7 @@ use keys::{FilterField, Viewport};
 use menu::MenuState;
 use paint::{Chrome, Hints};
 use picker::PickerState;
-use verbs::{Pending, Publishing, Uploading, Uploads};
+use verbs::{Pending, Publishing, Seeding, Uploading, Uploads};
 
 mod data;
 mod fit;
@@ -111,8 +111,9 @@ pub struct CalibrationTile {
     /// The data flow's notices: a failed or refused read, or the
     /// underlying missing. Replaced on each ask.
     read_notices: Vec<Notice>,
-    /// The last run's refusal or request failure; cleared by the next run
-    /// that goes out or answers.
+    /// The last run's refusal or request failure, or a seed or publish
+    /// forgotten under a config push; cleared by the next run that goes
+    /// out or answers.
     run_notice: Option<Notice>,
     /// The last verb's refusal (`verbs::refuse`), replaced by the next
     /// and cleared when a verb goes out.
@@ -127,10 +128,18 @@ pub struct CalibrationTile {
     /// press on it lands the cursor there without reading the painted
     /// text; pruned to the notices reported.
     notice_stages: Vec<(Notice, StageName)>,
-    /// The armed y/n question: a publish or a delete.
+    /// The armed y/n question: a publish, a seed or a delete.
     confirm: Option<Confirm<Pending>>,
     /// The publish out now, with where its rows go; `None` between.
     publishing: Option<Publishing>,
+    /// The seed out now, with its stage and tag; `None` between. A
+    /// publish and a seed never share the lane.
+    seeding: Option<Seeding>,
+    /// The stage whose filter the last seed replaced, and when its answer
+    /// landed: the model and the pane trail it. Forgotten by the next
+    /// outcome touching the stage, by a flip and by a pipeline switch.
+    /// Never written into `results`.
+    seeded_at: Option<(StageName, chrono::DateTime<chrono::Utc>)>,
     /// The tag of the last upload sent; every upload takes the next value.
     upload_tag: u64,
     /// The uploads out, by tag.
@@ -334,6 +343,8 @@ impl CalibrationTile {
             notice_stages: Vec::new(),
             confirm: None,
             publishing: None,
+            seeding: None,
+            seeded_at: None,
             upload_tag: 0,
             uploads: Uploads::new(),
             uploading: Uploading::default(),

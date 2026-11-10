@@ -284,13 +284,15 @@ fn bp(v: f64) -> String {
 /// parameter names when it has run and by the stage's knots before, then
 /// the separator, then `rmse`, `max residual` (with its tenor),
 /// `innovation` and `last run` (`HH:MM:SS` through `clock`, from the
-/// stage's `ran_at`). Every value is a dash without a filter, except a
-/// parameter the draft holds a value for.
+/// stage's `ran_at`, trailing `· seeded HH:MM:SS` while the filter is a
+/// seed's). Every value is a dash without a filter, except a parameter
+/// the draft holds a value for.
 pub fn rows(
     stage: &Stage,
     filter: Option<&Fit>,
     draft: Option<&Draft>,
     ran_at: Option<DateTime<Utc>>,
+    seeded_at: Option<DateTime<Utc>>,
     clock: &Clock,
 ) -> Vec<ParamRow> {
     let names: Vec<String> = match (filter, &stage.kind) {
@@ -337,7 +339,11 @@ pub fn rows(
         stats.map(|s| format!("{} @ {:.2}y", bp(s.max_residual), s.max_residual_tenor)),
     ));
     rows.push(stat("innovation", stats.map(|s| bp(s.innovation))));
-    rows.push(stat("last run", stats.and(ran_at).map(|t| clock.hms(t))));
+    let last_run = stats.and(ran_at).map(|t| match seeded_at {
+        Some(seeded) => format!("{} \u{b7} seeded {}", clock.hms(t), clock.hms(seeded)),
+        None => clock.hms(t),
+    });
+    rows.push(stat("last run", last_run));
     rows
 }
 
@@ -628,7 +634,7 @@ mod tests {
         let filter = flat_fit(0.01);
 
         // Filter alone: the filter's values, nothing muted.
-        let pane = rows(stage, Some(&filter), None, Some(ran_at), &clock);
+        let pane = rows(stage, Some(&filter), None, Some(ran_at), None, &clock);
         assert_eq!(pane.len(), 6 + 1 + 4);
         let names: Vec<&str> = pane.iter().map(|r| r.name()).collect();
         assert_eq!(
@@ -675,7 +681,14 @@ mod tests {
         // and the filter's beside it; the others show nothing muted.
         let mut draft = Draft::from_filter("repo_fit", &[0.01; 6]);
         assert!(draft.step(2, 5));
-        let pane = rows(stage, Some(&filter), Some(&draft), Some(ran_at), &clock);
+        let pane = rows(
+            stage,
+            Some(&filter),
+            Some(&draft),
+            Some(ran_at),
+            None,
+            &clock,
+        );
         assert_eq!(pane[2].value.as_ref(), "1.05%");
         assert_eq!(pane[2].filter_value.as_deref(), Some("1.00%"));
         assert_eq!(pane[1].value.as_ref(), "1.00%");
@@ -684,7 +697,7 @@ mod tests {
 
         // No filter yet: the knots name the rows from the stage, every
         // value is a dash, and the stats are dashes too.
-        let pane = rows(stage, None, None, None, &clock);
+        let pane = rows(stage, None, None, None, None, &clock);
         let names: Vec<&str> = pane.iter().map(|r| r.name()).collect();
         assert_eq!(names[..6], ["0.25", "0.50", "1.00", "2.00", "3.00", "5.00"]);
         assert!(
@@ -695,11 +708,27 @@ mod tests {
         assert!(pane[7..].iter().all(|r| r.value.as_ref() == "—"));
         assert_eq!(cursor_targets(&pane), [0, 1, 2, 3, 4, 5]);
         // A draft without a filter still shows its own values.
-        let pane = rows(stage, None, Some(&draft), None, &clock);
+        let pane = rows(stage, None, Some(&draft), None, None, &clock);
         assert_eq!(pane[2].value.as_ref(), "1.05%");
         assert_eq!(pane[2].filter_value, None);
         // A filter that ran but has no time shows a dash for the run.
-        let pane = rows(stage, Some(&filter), None, None, &clock);
+        let pane = rows(stage, Some(&filter), None, None, None, &clock);
+        assert_eq!(pane[10].value.as_ref(), "—");
+        // A seed's time trails the run's on the last-run row and nowhere
+        // else; without a run time there is nothing to trail.
+        let seeded = Utc.with_ymd_and_hms(2026, 11, 9, 9, 31, 40).unwrap();
+        let pane = rows(
+            stage,
+            Some(&filter),
+            None,
+            Some(ran_at),
+            Some(seeded),
+            &clock,
+        );
+        assert_eq!(pane[10].value.as_ref(), "09:30:15 · seeded 09:31:40");
+        assert_eq!(pane[7].value.as_ref(), "2.3bp");
+        assert_eq!(pane[0].value.as_ref(), "1.00%");
+        let pane = rows(stage, Some(&filter), None, None, Some(seeded), &clock);
         assert_eq!(pane[10].value.as_ref(), "—");
     }
 

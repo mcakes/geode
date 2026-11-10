@@ -598,11 +598,11 @@ fn the_menu_rows_dispatch_the_editors(cx: &mut gpui::TestAppContext) {
             "{id}"
         );
     }
-    // Row 7 (rows count the separators) is Disconnect…: the menu closes
+    // Row 8 (rows count the separators) is Disconnect…: the menu closes
     // and the picker opens.
     h.draw(&mut vcx);
     let at = vcx
-        .debug_bounds("calibration-menu-row-7-7")
+        .debug_bounds("calibration-menu-row-7-8")
         .expect("the row is painted")
         .center();
     vcx.simulate_click(at, gpui::Modifiers::default());

@@ -31,13 +31,17 @@ pub struct MenuInputs<'a> {
     /// Whether `p` would ask now, else the refusal it would give: the row
     /// and the key say the same words.
     pub publish: Result<(), String>,
+    /// Whether `s` could seed now (the fit view open on a draft, the user
+    /// lane free), else why not.
+    pub seed: Result<(), String>,
 }
 
 fn row(id: &'static str, title: &'static str) -> ActionRow<ActionId> {
     ActionRow::new(ActionId(id.to_string()), SharedString::new_static(title)).hint(Hint::chord(id))
 }
 
-/// The rows, in fixed order: the runs, the publish, then the editors.
+/// The rows, in fixed order: the runs, the publish and the seed, then the
+/// editors.
 pub fn rows(i: &MenuInputs) -> Vec<Row<ActionId>> {
     let pipeline = if i.pipeline {
         Ok(())
@@ -56,6 +60,11 @@ pub fn rows(i: &MenuInputs) -> Vec<Row<ActionId>> {
         Row::Action(
             row("calibration::publish", "Publish")
                 .enabled(i.publish.clone().map_err(SharedString::from)),
+        ),
+        // The fit view's verb: live only there, over a draft.
+        Row::Action(
+            row("calibration::seed", "Seed\u{2026}")
+                .enabled(i.seed.clone().map_err(SharedString::from)),
         ),
         Row::Separator,
         // The same condition as `Run from here`: a stage under the cursor.
@@ -96,6 +105,7 @@ mod tests {
             cursor: Some("parity"),
             pipeline: true,
             publish: Ok(()),
+            seed: Ok(()),
         });
         assert_eq!(
             ids(&rows),
@@ -103,6 +113,7 @@ mod tests {
                 "calibration::run_from",
                 "calibration::run_all",
                 "calibration::publish",
+                "calibration::seed",
                 OPEN_STAGE,
                 "calibration::connect",
                 "calibration::disconnect",
@@ -110,17 +121,19 @@ mod tests {
                 "calibration::delete",
             ]
         );
-        // Two separators part the runs, the publish and the editors.
+        // Two separators part the runs, the publish and seed, and the
+        // editors.
         assert_eq!(
             rows.iter().filter(|r| !r.is_action()).count(),
             2,
             "{rows:?}"
         );
-        assert_eq!(rows.len(), 10);
+        assert_eq!(rows.len(), 11);
         for id in [
             "calibration::run_from",
             "calibration::run_all",
             "calibration::publish",
+            "calibration::seed",
             OPEN_STAGE,
             "calibration::connect",
             "calibration::disconnect",
@@ -137,6 +150,10 @@ mod tests {
             find(&rows, "calibration::delete").title().as_ref(),
             "Delete stage"
         );
+        assert_eq!(
+            find(&rows, "calibration::seed").title().as_ref(),
+            "Seed\u{2026}"
+        );
     }
 
     #[test]
@@ -145,7 +162,14 @@ mod tests {
             cursor: None,
             pipeline: true,
             publish: Err("publish is held: df_monotone: 1 violation".into()),
+            seed: Err("open a fit stage and edit a parameter".into()),
         });
+        assert_eq!(
+            find(&rows, "calibration::seed")
+                .reason()
+                .map(|r| r.as_ref()),
+            Some("open a fit stage and edit a parameter")
+        );
         assert_eq!(
             find(&rows, "calibration::run_from")
                 .reason()
@@ -178,6 +202,7 @@ mod tests {
             cursor: Some("parity"),
             pipeline: false,
             publish: Err(NO_PIPELINE.into()),
+            seed: Err(NO_PIPELINE.into()),
         });
         for id in [
             "calibration::run_from",

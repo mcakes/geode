@@ -1,17 +1,30 @@
-//! The run and publish verbs and the y/n bar they share with the delete
-//! verb. `r` runs from the cursor's stage and `shift+r` the whole pipeline,
-//! each over the documents in hand under the tile's run counter. `p` asks
-//! `Publish {series} for {underlying} to {target}? y/n` on the shared
-//! confirm bar; `y` submits `RunAction::Publish { from: Filter }` on the
-//! user lane, whose answer carries one document per rasterized series, and
-//! each goes to the target as one upload under the tile's upload counter.
+//! The run, publish and seed verbs and the y/n bar they share with the
+//! delete verb. `r` runs from the cursor's stage and `shift+r` the whole
+//! pipeline, each over the documents in hand under the tile's run counter.
+//! `p` asks `Publish {series} for {underlying} to {target}? y/n` on the
+//! shared confirm bar; `y` submits `RunAction::Publish { from: Filter }`
+//! on the user lane, whose answer carries one document per rasterized
+//! series, and each goes to the target as one upload under the tile's
+//! upload counter. With the fit view open on a draft, `p` asks `Publish
+//! {series} curve for {underlying} to {target} from draft? y/n` instead
+//! and `y` sends `Publish { from: Draft { stage, params } }` with the
+//! parameters the question captured: a draft that moved or went since
+//! (`fit::draft_matches`) is refused `draft changed — press p again`
+//! rather than published as it stands now.
+//!
+//! `s` (the fit view's) asks `Replace the {stage} filter state with the
+//! draft? y/n`; `y` sends `RunAction::Seed { stage, params }` on the same
+//! lane, remembered as the seed in flight (`Seeding`), and the answer is
+//! `data::seed_answered`'s: the touched stages' results replaced, the
+//! draft dropped, the time noted on the card.
 //!
 //! A publish is refused, with the object named, while the pipeline has no
 //! publish stage, while that stage's last result is `Held` (its reason),
-//! and while a publish is in flight: the user lane is never replaceable
-//! in the worker, so a second one would queue behind the first and run
-//! twice. The checks run again at `y`, since an answer may land between
-//! the ask and the answer.
+//! and while a publish or a seed is in flight (a seed likewise while
+//! either is): the user lane is never replaceable in the worker, so a
+//! second action would queue behind the first and run twice. The checks
+//! run again at `y`, since an answer may land between the ask and the
+//! answer. An `Evaluate` in flight blocks nothing: it changes no state.
 //!
 //! A question is armed over one underlying and one publish stage: the
 //! payload carries both, `y` compares them with what the tile holds then,
@@ -66,12 +79,20 @@ use crate::core::menu::{NO_CURSOR, NO_PIPELINE};
 /// `CalibrationTile`'s `ConfirmHost` payload; its fields stay private.
 pub enum Pending {
     /// `Publish {series} for {underlying} to {target}?`: the underlying,
-    /// document and target the question named, each checked again at `y`.
+    /// document and target the question named, each checked again at `y`,
+    /// and where the values come from — the filter, or the draft's
+    /// parameters as they were when the question was armed, which `y`
+    /// sends only while the draft still holds them.
     Publish {
         target: String,
         document: String,
         underlying: String,
+        source: PublishSource,
     },
+    /// `Replace the {stage} filter state with the draft?`: the stage and
+    /// the draft's parameters when the question was armed; `y` sends them
+    /// only while the draft still holds them.
+    Seed { stage: StageName, params: Vec<f64> },
     /// `Delete {stage} and its {n} edges?`: the stage the question named;
     /// the edits are computed again at `y` over the live pipeline.
     Delete { stage: StageName },
@@ -81,6 +102,31 @@ pub enum Pending {
 pub(super) struct Publishing {
     target: String,
     document: String,
+}
+
+/// The seed out now: the stage whose filter it replaces, under the tag it
+/// went out with.
+pub(super) struct Seeding {
+    pub(super) stage: StageName,
+    pub(super) tag: u64,
+}
+
+/// `s` with the view showing the filter's own values: nothing to seed
+/// from.
+pub const NO_DRAFT: &str = "no draft to seed";
+
+/// `calibration::seed` reaching the tile on the graph (the palette): the
+/// verb is the fit view's.
+pub const NO_FIT_VIEW: &str = "open a fit stage first";
+
+/// The menu's `Seed…` row until the fit view is open on a draft.
+pub const SEED_ROW_NEEDS_DRAFT: &str = "open a fit stage and edit a parameter";
+
+/// `y` on a publish from a draft, or a seed, whose draft moved or went
+/// since the question was armed: the parameters captured are not the
+/// draft's any more.
+fn draft_changed(verb: char) -> String {
+    format!("draft changed \u{2014} press {verb} again")
 }
 
 /// An upload out now: what its answer names.
@@ -118,6 +164,11 @@ struct PublishPlan {
     series: Vec<String>,
     underlying: String,
 }
+
+/// `s` while a publish is out, and `s` or `p` while a seed is: the user
+/// lane runs one action at a time.
+const PUBLISH_IN_FLIGHT: &str = "publish in flight";
+const SEED_IN_FLIGHT: &str = "seed in flight";
 
 /// The parts of a document key, joined for a notice.
 const KEY_DISPLAY_SEPARATOR: &str = "/";
@@ -252,6 +303,9 @@ impl CalibrationTile {
         if self.publishing.is_some() {
             return Err("publish already in flight".into());
         }
+        if self.seeding.is_some() {
+            return Err(SEED_IN_FLIGHT.into());
+        }
         self.ready(&pipeline, cx)?;
         let mut series = publish_series(&pipeline, publish);
         // A publish stage fed by no rasterize: the document it writes is
@@ -267,7 +321,10 @@ impl CalibrationTile {
         })
     }
 
-    /// `p` and `:publish`: ask on the bar, or refuse with the reason.
+    /// `p` and `:publish`: ask on the bar, or refuse with the reason. With
+    /// the fit view open on a draft the question is the draft's — its
+    /// series named, `from draft` said — and the payload captures the
+    /// draft's parameters now, so what `y` sends is what was asked about.
     pub(super) fn publish_verb(
         &mut self,
         window: &mut Window,
@@ -275,18 +332,31 @@ impl CalibrationTile {
     ) -> Result<(), String> {
         let plan = self.publish_plan(cx)?;
         self.verb_notice = None;
-        let prompt = format!(
-            "Publish {} for {} to {}? y/n",
-            plan.series.join(", "),
-            plan.underlying,
-            plan.target
-        );
+        let (source, prompt) = match self.draft_source() {
+            Some((series, source)) => (
+                source,
+                format!(
+                    "Publish {series} curve for {} to {} from draft? y/n",
+                    plan.underlying, plan.target
+                ),
+            ),
+            None => (
+                PublishSource::Filter,
+                format!(
+                    "Publish {} for {} to {}? y/n",
+                    plan.series.join(", "),
+                    plan.underlying,
+                    plan.target
+                ),
+            ),
+        };
         confirm::arm(
             self,
             Pending::Publish {
                 target: plan.target,
                 document: plan.document,
                 underlying: plan.underlying,
+                source,
             },
             prompt,
             window,
@@ -299,14 +369,18 @@ impl CalibrationTile {
     /// `y`: the checks run again, and the publish must still send
     /// `document` to `target` for `underlying` (a reload or a flip under
     /// the question may have changed one; a flip also withdraws the
-    /// question, so this is the second line); then the publish goes out
-    /// on the user lane under the next tag, remembered as the publish in
-    /// flight. The last publish's upload notices and count leave with it.
+    /// question, so this is the second line); a draft publish must still
+    /// find the draft at the parameters the question captured, a draft
+    /// moved or gone being refused rather than published as it stands;
+    /// then the publish goes out on the user lane under the next tag,
+    /// remembered as the publish in flight. The last publish's upload
+    /// notices and count leave with it.
     fn submit_publish(
         &mut self,
         target: String,
         document: String,
         underlying: String,
+        source: PublishSource,
         cx: &mut Context<Self>,
     ) {
         let plan = match self.publish_plan(cx) {
@@ -336,15 +410,19 @@ impl CalibrationTile {
             );
             return;
         }
+        if let PublishSource::Draft { stage, params } = &source
+            && !self.draft_matches(stage, params)
+        {
+            self.refuse(draft_changed('p'), cx);
+            return;
+        }
         let Some(pipeline) = self.pipeline() else {
             return;
         };
         let request = self.request(
             pipeline,
             plan.underlying,
-            RunAction::Publish {
-                from: PublishSource::Filter,
-            },
+            RunAction::Publish { from: source },
         );
         let tag = request.tag;
         match self.shared.data.calibrate(request) {
@@ -356,6 +434,97 @@ impl CalibrationTile {
                 });
                 self.upload_notices.clear();
                 self.uploading = Uploading::default();
+                self.verb_notice = None;
+            }
+            Err(_) => self.refuse(QUEUE_FULL, cx),
+        }
+        cx.notify();
+    }
+
+    /// Whether a user action may go out now: none is in flight. The seed's
+    /// and the publish's second check, in the words `s` refuses with.
+    fn user_lane_free(&self) -> Result<(), String> {
+        if self.publishing.is_some() {
+            return Err(PUBLISH_IN_FLIGHT.into());
+        }
+        if self.seeding.is_some() {
+            return Err(SEED_IN_FLIGHT.into());
+        }
+        Ok(())
+    }
+
+    /// What the menu's `Seed…` row promises: live only with the fit view
+    /// open on a draft and the user lane free, else the reason.
+    pub(super) fn seed_check(&self) -> Result<(), String> {
+        if self.draft_capture().is_none() {
+            return Err(SEED_ROW_NEEDS_DRAFT.into());
+        }
+        self.user_lane_free()
+    }
+
+    /// What `s` would seed now — the open view's stage and its draft's
+    /// parameters — or the refusal: the graph showing, no draft, a
+    /// publish or seed in flight, no underlying, a source still owed.
+    fn seed_plan(&self, cx: &App) -> Result<(StageName, Vec<f64>), String> {
+        if self.fit_view().is_none() {
+            return Err(NO_FIT_VIEW.into());
+        }
+        let (stage, params) = self.draft_capture().ok_or(NO_DRAFT)?;
+        self.user_lane_free()?;
+        let pipeline = self.pipeline().ok_or(NO_PIPELINE)?;
+        self.ready(&pipeline, cx)?;
+        Ok((stage, params))
+    }
+
+    /// `s`: ask `Replace the {stage} filter state with the draft? y/n` on
+    /// the bar, the draft's parameters captured in the payload, or refuse
+    /// with the reason.
+    pub(super) fn seed_verb(
+        &mut self,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Result<(), String> {
+        let (stage, params) = self.seed_plan(cx)?;
+        self.verb_notice = None;
+        let prompt = format!("Replace the {stage} filter state with the draft? y/n");
+        confirm::arm(self, Pending::Seed { stage, params }, prompt, window, cx);
+        cx.notify();
+        Ok(())
+    }
+
+    /// `y`: the checks run again and the view must still hold the draft
+    /// of `stage` at `params` (a reload under the question may have
+    /// dropped it); then the seed goes out on the user lane under the
+    /// next tag, remembered as the seed in flight. The draft stands until
+    /// the answer, which is the one thing that consumes it.
+    fn submit_seed(&mut self, stage: StageName, params: Vec<f64>, cx: &mut Context<Self>) {
+        let planned = match self.seed_plan(cx) {
+            Ok((planned, _)) => planned,
+            Err(reason) => {
+                self.refuse(reason, cx);
+                return;
+            }
+        };
+        if planned != stage || !self.draft_matches(&stage, &params) {
+            self.refuse(draft_changed('s'), cx);
+            return;
+        }
+        let (Some(pipeline), Some(underlying)) = (self.pipeline(), self.loaded_for.clone()) else {
+            return;
+        };
+        let request = self.request(
+            pipeline,
+            underlying,
+            RunAction::Seed {
+                stage: stage.clone(),
+                params,
+            },
+        );
+        let tag = request.tag;
+        match self.shared.data.calibrate(request) {
+            Ok(()) => {
+                self.last_user_tag = Some(tag);
+                self.seeding = Some(Seeding { stage, tag });
                 self.verb_notice = None;
             }
             Err(_) => self.refuse(QUEUE_FULL, cx),
@@ -691,7 +860,9 @@ impl ConfirmHost for CalibrationTile {
                 target,
                 document,
                 underlying,
-            } => self.submit_publish(target, document, underlying, cx),
+                source,
+            } => self.submit_publish(target, document, underlying, source, cx),
+            Pending::Seed { stage, params } => self.submit_seed(stage, params, cx),
             Pending::Delete { stage } => self.submit_delete(stage, cx),
         }
         cx.notify();

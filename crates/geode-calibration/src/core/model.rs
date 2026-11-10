@@ -118,6 +118,13 @@ pub struct ModelInput<'a> {
     /// rewrites the engine's result: only an outcome changes a stage's
     /// result, so a held publish stays held, uploaded or not.
     pub uploaded_at: Option<DateTime<Utc>>,
+    /// The stage whose filter the last seed replaced, and when its answer
+    /// landed: that card's status line ends `· seeded HH:MM:SS`. `None`
+    /// until a seed answers, and again once a later outcome touches the
+    /// stage, on a flip and on a pipeline switch, so the time on the card
+    /// is always the filter's own. As the upload time, an annotation on
+    /// the engine's result, never a change to it.
+    pub seeded_at: Option<(&'a str, DateTime<Utc>)>,
     pub layout: Layout,
     pub clock: Clock,
     pub version: u64,
@@ -132,6 +139,7 @@ pub fn build(input: ModelInput<'_>) -> GraphModel {
         filter,
         preview_edge,
         uploaded_at,
+        seeded_at,
         layout,
         clock,
         version,
@@ -152,6 +160,12 @@ pub fn build(input: ModelInput<'_>) -> GraphModel {
         let status_full = match (uploaded_at, &stage.kind) {
             (Some(at), StageKind::Publish { .. }) => {
                 format!("{status_full} \u{b7} uploaded {}", clock.hms(at))
+            }
+            _ => status_full,
+        };
+        let status_full = match seeded_at {
+            Some((seeded, at)) if seeded == name => {
+                format!("{status_full} \u{b7} seeded {}", clock.hms(at))
             }
             _ => status_full,
         };
@@ -364,6 +378,7 @@ mod tests {
         filter: Option<&'a str>,
         preview_edge: Option<(&'a str, &'a str)>,
         uploaded_at: Option<DateTime<Utc>>,
+        seeded_at: Option<(&'a str, DateTime<Utc>)>,
     }
 
     impl<'a> Scene<'a> {
@@ -376,6 +391,7 @@ mod tests {
                 filter: None,
                 preview_edge: None,
                 uploaded_at: None,
+                seeded_at: None,
             }
         }
 
@@ -388,6 +404,7 @@ mod tests {
                 filter: self.filter,
                 preview_edge: self.preview_edge,
                 uploaded_at: self.uploaded_at,
+                seeded_at: self.seeded_at,
                 layout: layout_of(self.pipeline),
                 clock: Clock::utc(),
                 version: 7,
@@ -454,6 +471,43 @@ mod tests {
             card(&scene.build(), "publish").status_full.as_ref(),
             "not run · uploaded 09:31:00"
         );
+    }
+
+    /// The seed time rides its stage's status after the engine's words
+    /// and touches no other card and no tone; `None` takes it off.
+    #[test]
+    fn a_seed_time_trails_its_stage_status_without_changing_it() {
+        use chrono::TimeZone as _;
+        let p = builtin_pipeline();
+        let mut scene = Scene::new(&p);
+        scene.results = results(vec![
+            result("repo_fit", StageStatus::Ok, true, "6 knots"),
+            result("box_fit", StageStatus::Ok, true, "6 knots"),
+        ]);
+        let before = scene.build();
+        scene.seeded_at = Some((
+            "repo_fit",
+            Utc.with_ymd_and_hms(2026, 11, 9, 9, 31, 40).unwrap(),
+        ));
+        let after = scene.build();
+        let repo = card(&after, "repo_fit");
+        assert_eq!(
+            repo.status_full.as_ref(),
+            "09:30:15 · 6 knots · seeded 09:31:40"
+        );
+        assert_eq!(repo.tone, Tone::Plain);
+        assert_eq!(
+            card(&after, "box_fit").status_full.as_ref(),
+            "09:30:15 · 6 knots",
+            "the other fit is untouched"
+        );
+        for (b, a) in before.cards.iter().zip(&after.cards) {
+            if b.stage != "repo_fit" {
+                assert_eq!(b, a, "{} is untouched", b.stage);
+            }
+        }
+        scene.seeded_at = None;
+        assert_eq!(scene.build(), before);
     }
 
     #[test]

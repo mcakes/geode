@@ -10,17 +10,20 @@
 use std::time::Instant;
 
 use geode_core::calibration::{
-    BUILTIN_CALIBRATION, CalibrationOutcome, Fit, FitStats, REQUEST_STAGE, RunAction, Series,
-    StagePayload, StageResult, StageStatus, TermPoints,
+    BUILTIN_CALIBRATION, CalibrationOutcome, Fit, FitStats, PublishSource, REQUEST_STAGE,
+    RunAction, Series, StagePayload, StageResult, StageStatus, TermPoints,
 };
+use geode_core::document::DocumentRows;
 use geode_data::Request;
 use geode_shell::keymap::KeyContext;
 use geode_shell::module::Delivery;
 
-use super::data::{KEY, calibrates, result, run_outcome};
+use super::data::{KEY, calibrates, rates_doc, result, run_outcome};
 use super::harness::{Harness, builtin_config, config_from, open_with, restored};
+use super::verbs::is_hms;
 use crate::content::CalibrationConfig;
 use crate::core::model::Tone;
+use crate::tile::data::QUEUE_FULL;
 
 const KNOTS: [f64; 6] = [0.25, 0.5, 1.0, 2.0, 3.0, 5.0];
 const BP: f64 = 1.0e-4;
@@ -1182,4 +1185,632 @@ fn a_config_push_keeps_the_view_while_the_stage_keeps_its_knots(cx: &mut gpui::T
     assert_eq!(h.fit_stage(&vcx).as_deref(), Some("repo_fit"));
     assert_eq!(h.draft_params(&vcx, "repo_fit"), None);
     assert_eq!(h.draft_fit_level(&vcx), None);
+}
+
+/// The engine's answer to a `Seed` of `stage` at `params`: the stage and
+/// its downstream, as given.
+fn seed_outcome(
+    tag: u64,
+    stage: &str,
+    params: Vec<f64>,
+    stages: Vec<StageResult>,
+) -> CalibrationOutcome {
+    CalibrationOutcome {
+        key: KEY,
+        tag,
+        submitted: Instant::now(),
+        action: RunAction::Seed {
+            stage: stage.into(),
+            params,
+        },
+        stages,
+        publish_rows: None,
+    }
+}
+
+/// The engine's answer to a publish from a draft: the publish stage and
+/// one document per series.
+fn draft_publish_outcome(
+    tag: u64,
+    stage: &str,
+    params: Vec<f64>,
+    rows: Vec<DocumentRows>,
+) -> CalibrationOutcome {
+    CalibrationOutcome {
+        key: KEY,
+        tag,
+        submitted: Instant::now(),
+        action: RunAction::Publish {
+            from: PublishSource::Draft {
+                stage: stage.into(),
+                params,
+            },
+        },
+        stages: vec![result("publish", "2 series")],
+        publish_rows: Some(rows),
+    }
+}
+
+/// The `Seed` requests among `reqs`, as `(tag, stage, params)`.
+fn seeds(reqs: &[Request]) -> Vec<(u64, String, Vec<f64>)> {
+    calibrates(reqs)
+        .into_iter()
+        .filter_map(|r| match &r.action {
+            RunAction::Seed { stage, params } => Some((r.tag, stage.clone(), params.clone())),
+            _ => None,
+        })
+        .collect()
+}
+
+fn upload_count(reqs: &[Request]) -> usize {
+    reqs.iter()
+        .filter(|r| matches!(r, Request::Upload(_)))
+        .count()
+}
+
+impl Harness {
+    /// The pane's stat row `name`, as shown.
+    fn fit_stat(&self, vcx: &gpui::VisualTestContext, name: &str) -> Option<String> {
+        self.tile.read_with(vcx, |t, cx| {
+            t.fit_rows(cx)
+                .iter()
+                .find(|r| r.name == name)
+                .map(|r| r.value.to_string())
+        })
+    }
+}
+
+/// In the fit view `p` asks from the filter as on the graph until there
+/// is a draft; with one it names the draft's series and says so, and `y`
+/// sends `Publish { from: Draft { stage, params } }` with the parameters
+/// captured when the question was armed. The answer uploads as a filter
+/// publish does, and the draft stands: only a seed consumes it.
+#[gpui::test]
+fn p_in_the_fit_view_publishes_from_the_draft_and_names_it(cx: &mut gpui::TestAppContext) {
+    let (h, mut vcx) = open_spx(cx, Some("repo_fit"));
+    h.load_fits(&mut vcx, "SPX");
+    h.press(&mut vcx, "enter");
+    h.press(&mut vcx, "p");
+    assert_eq!(
+        h.dispatched().last().map(String::as_str),
+        Some("calibration::publish")
+    );
+    assert_eq!(
+        h.confirm_text(&vcx).as_deref(),
+        Some("Publish repo, box for SPX to sophis? y/n"),
+        "no draft: the filter publish, as on the graph"
+    );
+    h.press(&mut vcx, "n");
+    assert_eq!(h.confirm_text(&vcx), None);
+
+    h.press(&mut vcx, "j");
+    h.press(&mut vcx, "l");
+    let draft = h.draft_params(&vcx, "repo_fit").expect("a draft");
+    h.requests();
+    h.press(&mut vcx, "p");
+    assert_eq!(
+        h.confirm_text(&vcx).as_deref(),
+        Some("Publish repo curve for SPX to sophis from draft? y/n")
+    );
+    assert_eq!(h.key_context(&vcx), fit_insert(), "the bar holds the keys");
+    assert!(h.requests().is_empty(), "nothing goes out before y");
+    h.press(&mut vcx, "y");
+    assert_eq!(h.confirm_text(&vcx), None);
+    assert_eq!(h.key_context(&vcx), fit());
+    let reqs = h.requests();
+    let publish = calibrates(&reqs);
+    assert_eq!(publish.len(), 1, "{reqs:?}");
+    assert_eq!(
+        publish[0].action,
+        RunAction::Publish {
+            from: PublishSource::Draft {
+                stage: "repo_fit".into(),
+                params: draft.clone(),
+            }
+        }
+    );
+    assert_eq!(publish[0].underlying, "SPX");
+    assert_eq!(
+        publish[0].inputs.len(),
+        3,
+        "the documents in hand ride along"
+    );
+    assert_eq!(
+        h.draft_params(&vcx, "repo_fit"),
+        Some(draft.clone()),
+        "a publish keeps the draft"
+    );
+    assert!(h.notices(&vcx).is_empty(), "{:?}", h.notices(&vcx));
+
+    h.deliver(
+        &mut vcx,
+        Delivery::Calibration(draft_publish_outcome(
+            publish[0].tag,
+            "repo_fit",
+            draft.clone(),
+            vec![rates_doc("SPX", "repo"), rates_doc("SPX", "box")],
+        )),
+    );
+    let reqs = h.requests();
+    assert_eq!(upload_count(&reqs), 2, "{reqs:?}");
+    assert_eq!(h.card_status(&vcx, "publish"), "09:30:15 \u{b7} 2 series");
+    assert_eq!(h.draft_params(&vcx, "repo_fit"), Some(draft));
+    assert_eq!(
+        h.result_fit_level(&vcx, "repo_fit"),
+        Some(0.01),
+        "the filter stands: a publish seeds nothing"
+    );
+    // The next `p` asks from the draft again.
+    h.press(&mut vcx, "p");
+    assert_eq!(
+        h.confirm_text(&vcx).as_deref(),
+        Some("Publish repo curve for SPX to sophis from draft? y/n")
+    );
+    h.press(&mut vcx, "n");
+}
+
+/// `y` publishes the parameters the question captured or nothing: a
+/// draft that changed since the prompt was armed (here dropped by a
+/// config push that reshaped its stage and closed the view, the question
+/// still standing) is refused `draft changed — press p again`, and the
+/// next `p` asks afresh over what the view holds then.
+#[gpui::test]
+fn y_is_refused_when_the_draft_changed_since_the_prompt(cx: &mut gpui::TestAppContext) {
+    let (h, mut vcx) = open_spx(cx, Some("repo_fit"));
+    h.load_fits(&mut vcx, "SPX");
+    h.press(&mut vcx, "enter");
+    h.press(&mut vcx, "l");
+    h.requests();
+    h.press(&mut vcx, "p");
+    assert_eq!(
+        h.confirm_text(&vcx).as_deref(),
+        Some("Publish repo curve for SPX to sophis from draft? y/n")
+    );
+
+    h.set_config(&mut vcx, fewer_repo_knots());
+    assert_eq!(h.fit_stage(&vcx), None, "the view closed");
+    assert_eq!(h.draft_params(&vcx, "repo_fit"), None, "the draft went");
+    assert!(h.confirm_text(&vcx).is_some(), "the question stands");
+    h.press(&mut vcx, "y");
+    assert_eq!(h.confirm_text(&vcx), None);
+    assert_eq!(
+        h.notices(&vcx),
+        vec!["draft changed \u{2014} press p again".to_string()]
+    );
+    let reqs = h.requests();
+    assert!(calibrates(&reqs).is_empty(), "nothing went out: {reqs:?}");
+    assert_eq!(h.key_context(&vcx), graph());
+
+    // Asked again, the question is about the filter, and `y` sends that.
+    h.press(&mut vcx, "p");
+    assert_eq!(
+        h.confirm_text(&vcx).as_deref(),
+        Some("Publish repo, box for SPX to sophis? y/n")
+    );
+    assert!(h.notices(&vcx).is_empty(), "the refusal left with the ask");
+    h.press(&mut vcx, "y");
+    let reqs = h.requests();
+    let publish = calibrates(&reqs);
+    assert_eq!(publish.len(), 1, "{reqs:?}");
+    assert_eq!(
+        publish[0].action,
+        RunAction::Publish {
+            from: PublishSource::Filter
+        }
+    );
+}
+
+/// `s` asks `Replace the {stage} filter state with the draft? y/n`; `y`
+/// sends `Seed { stage, params }` on the user lane and the draft stands
+/// until the answer, which replaces the touched stages' results as any
+/// outcome does, drops the draft and its curve, and notes `seeded
+/// HH:MM:SS` on the card and the pane's last-run row until the next
+/// outcome touches the stage. A refused seed is a danger notice, the
+/// draft kept.
+#[gpui::test]
+fn s_seeds_after_confirmation_and_the_answer_drops_the_draft(cx: &mut gpui::TestAppContext) {
+    let (h, mut vcx) = open_spx(cx, Some("repo_fit"));
+    h.load_fits(&mut vcx, "SPX");
+    h.press(&mut vcx, "enter");
+    h.press(&mut vcx, "j");
+    h.press(&mut vcx, "l");
+    let draft = h.draft_params(&vcx, "repo_fit").expect("a draft");
+    let evaluate = evaluates(&h.requests())[0].0;
+    h.press(&mut vcx, "s");
+    assert_eq!(
+        h.dispatched().last().map(String::as_str),
+        Some("calibration::seed")
+    );
+    assert_eq!(
+        h.confirm_text(&vcx).as_deref(),
+        Some("Replace the repo_fit filter state with the draft? y/n")
+    );
+    assert!(h.requests().is_empty(), "nothing goes out before y");
+    h.press(&mut vcx, "y");
+    assert_eq!(h.confirm_text(&vcx), None);
+    assert_eq!(h.key_context(&vcx), fit());
+    let reqs = h.requests();
+    let sent = seeds(&reqs);
+    assert_eq!(sent.len(), 1, "{reqs:?}");
+    let (tag, stage, params) = &sent[0];
+    assert!(*tag > evaluate, "the user lane takes the next tag");
+    assert_eq!(stage, "repo_fit");
+    assert_eq!(*params, draft);
+    assert_eq!(calibrates(&reqs)[0].underlying, "SPX");
+    assert_eq!(calibrates(&reqs)[0].inputs.len(), 3);
+    assert_eq!(
+        h.draft_params(&vcx, "repo_fit"),
+        Some(draft.clone()),
+        "the draft stands until the answer"
+    );
+    assert!(h.notices(&vcx).is_empty(), "{:?}", h.notices(&vcx));
+
+    h.deliver(
+        &mut vcx,
+        Delivery::Calibration(seed_outcome(
+            *tag,
+            "repo_fit",
+            draft.clone(),
+            vec![
+                fit_result("repo_fit", "repo", 0.0101),
+                result("repo_curve", "61 points"),
+                result("publish", "2 series"),
+            ],
+        )),
+    );
+    assert_eq!(
+        h.result_fit_level(&vcx, "repo_fit"),
+        Some(0.0101),
+        "the filter is the draft's now"
+    );
+    assert_eq!(
+        h.card_status(&vcx, "repo_curve"),
+        "09:30:15 \u{b7} 61 points"
+    );
+    assert_eq!(h.draft_params(&vcx, "repo_fit"), None, "the draft went");
+    assert_eq!(h.draft_fit_level(&vcx), None, "and its curve");
+    assert_eq!(h.fit_slot_labels(&mut vcx), ["repo", "filter", "residual"]);
+    assert_eq!(
+        h.fit_row_values(&vcx)[1],
+        "1.01%",
+        "the pane shows the filter"
+    );
+    let full = h.card_status_full(&vcx, "repo_fit");
+    let (text, time) = full.rsplit_once(' ').expect("the time ends the status");
+    assert_eq!(text, "09:30:15 \u{b7} 6 knots \u{b7} seeded");
+    assert!(is_hms(time), "{time}");
+    assert_eq!(
+        h.fit_stat(&vcx, "last run"),
+        Some(format!("09:30:15 \u{b7} seeded {time}"))
+    );
+    assert_eq!(
+        h.card_status_full(&vcx, "box_fit"),
+        "09:30:15 \u{b7} 6 knots"
+    );
+    assert!(h.notices(&vcx).is_empty(), "{:?}", h.notices(&vcx));
+    assert!(
+        h.requests().is_empty(),
+        "nothing is evaluated for a dropped draft"
+    );
+    // The draft's evaluation answering late paints nothing.
+    h.deliver(
+        &mut vcx,
+        Delivery::Calibration(evaluate_outcome(evaluate, "repo_fit", "repo", 0.0101)),
+    );
+    assert_eq!(h.draft_fit_level(&vcx), None);
+
+    // The next outcome touching the stage forgets the seed time.
+    assert_eq!(h.command(&mut vcx, "run repo_fit"), Ok(()));
+    let run = calibrates(&h.requests())[0].tag;
+    h.deliver(
+        &mut vcx,
+        Delivery::Calibration(run_outcome(
+            KEY,
+            run,
+            vec![fit_result("repo_fit", "repo", 0.012)],
+        )),
+    );
+    assert_eq!(
+        h.card_status_full(&vcx, "repo_fit"),
+        "09:30:15 \u{b7} 6 knots"
+    );
+    assert_eq!(h.fit_stat(&vcx, "last run").as_deref(), Some("09:30:15"));
+    assert_eq!(h.fit_row_values(&vcx)[1], "1.20%");
+
+    // A refused seed is a danger notice; the draft stands and the flight
+    // is over, so `s` asks again.
+    h.press(&mut vcx, "l");
+    let draft = h.draft_params(&vcx, "repo_fit").expect("a draft");
+    h.requests();
+    h.press(&mut vcx, "s");
+    h.press(&mut vcx, "y");
+    let tag = seeds(&h.requests())[0].0;
+    let reason = "the calibration queue is full; resubmit";
+    h.deliver(
+        &mut vcx,
+        Delivery::Calibration(CalibrationOutcome {
+            stages: vec![StageResult {
+                name: REQUEST_STAGE.into(),
+                status: StageStatus::Failed(reason.into()),
+                ran_at: None,
+                elapsed: std::time::Duration::ZERO,
+                summary: reason.into(),
+                payload: StagePayload::None,
+            }],
+            ..seed_outcome(tag, "repo_fit", draft.clone(), Vec::new())
+        }),
+    );
+    assert_eq!(h.notices(&vcx), vec![reason.to_string()]);
+    assert_eq!(h.draft_params(&vcx, "repo_fit"), Some(draft));
+    assert_eq!(
+        h.card_status_full(&vcx, "repo_fit"),
+        "09:30:15 \u{b7} 6 knots"
+    );
+    h.press(&mut vcx, "s");
+    assert!(h.confirm_text(&vcx).is_some(), "the flight is over");
+    h.press(&mut vcx, "n");
+    assert!(h.requests().is_empty(), "n sends nothing");
+}
+
+/// `s` is refused `no draft to seed` while the view shows the filter's
+/// own values, `publish in flight` and `seed in flight` while a user
+/// action is out (and `p` is refused while a seed is); the palette's
+/// `seed` on the graph is refused `open a fit stage first`; the menu's
+/// `Seed…` row says why it cannot act.
+#[gpui::test]
+fn s_is_refused_without_a_draft_or_while_a_user_action_is_in_flight(cx: &mut gpui::TestAppContext) {
+    let (h, mut vcx) = open_spx(cx, Some("repo_fit"));
+    h.load_fits(&mut vcx, "SPX");
+    assert!(h.act(&mut vcx, "calibration::seed"));
+    assert_eq!(h.notices(&vcx), vec!["open a fit stage first".to_string()]);
+    assert_eq!(h.confirm_text(&vcx), None);
+    h.press(&mut vcx, ".");
+    assert_eq!(
+        h.tile
+            .read_with(&vcx, |t, _| t.menu_reason("calibration::seed")),
+        Some("open a fit stage and edit a parameter".to_string())
+    );
+    h.press(&mut vcx, "escape");
+
+    h.press(&mut vcx, "enter");
+    h.press(&mut vcx, "s");
+    assert_eq!(
+        h.dispatched().last().map(String::as_str),
+        Some("calibration::seed")
+    );
+    assert_eq!(h.notices(&vcx), vec!["no draft to seed".to_string()]);
+    assert_eq!(h.confirm_text(&vcx), None);
+    assert!(h.requests().is_empty());
+    h.press(&mut vcx, ".");
+    assert_eq!(
+        h.tile
+            .read_with(&vcx, |t, _| t.menu_reason("calibration::seed")),
+        Some("open a fit stage and edit a parameter".to_string())
+    );
+    h.press(&mut vcx, "escape");
+
+    h.press(&mut vcx, "l");
+    let draft = h.draft_params(&vcx, "repo_fit").expect("a draft");
+    h.requests();
+    h.press(&mut vcx, ".");
+    assert_eq!(
+        h.tile
+            .read_with(&vcx, |t, _| t.menu_reason("calibration::seed")),
+        None,
+        "a draft: the row is live"
+    );
+    h.press(&mut vcx, "escape");
+    // A publish in flight blocks the seed (and another publish).
+    h.press(&mut vcx, "p");
+    h.press(&mut vcx, "y");
+    let reqs = h.requests();
+    let publish = calibrates(&reqs);
+    assert_eq!(publish.len(), 1, "{reqs:?}");
+    h.press(&mut vcx, "s");
+    assert_eq!(h.notices(&vcx), vec!["publish in flight".to_string()]);
+    assert_eq!(h.confirm_text(&vcx), None);
+    h.press(&mut vcx, "p");
+    assert_eq!(
+        h.notices(&vcx),
+        vec!["publish already in flight".to_string()]
+    );
+    assert!(h.requests().is_empty());
+    h.deliver(
+        &mut vcx,
+        Delivery::Calibration(draft_publish_outcome(
+            publish[0].tag,
+            "repo_fit",
+            draft.clone(),
+            Vec::new(),
+        )),
+    );
+    // A seed in flight blocks another seed and a publish; the rows agree.
+    h.press(&mut vcx, "s");
+    h.press(&mut vcx, "y");
+    let reqs = h.requests();
+    let sent = seeds(&reqs);
+    assert_eq!(sent.len(), 1, "{reqs:?}");
+    h.press(&mut vcx, "s");
+    assert!(
+        h.notices(&vcx).contains(&"seed in flight".to_string()),
+        "{:?}",
+        h.notices(&vcx)
+    );
+    assert_eq!(h.confirm_text(&vcx), None);
+    h.press(&mut vcx, "p");
+    assert!(
+        h.notices(&vcx).contains(&"seed in flight".to_string()),
+        "{:?}",
+        h.notices(&vcx)
+    );
+    assert_eq!(h.confirm_text(&vcx), None);
+    assert!(h.requests().is_empty());
+    h.press(&mut vcx, ".");
+    assert_eq!(
+        h.tile
+            .read_with(&vcx, |t, _| t.menu_reason("calibration::seed")),
+        Some("seed in flight".to_string())
+    );
+    assert_eq!(
+        h.tile
+            .read_with(&vcx, |t, _| t.menu_reason("calibration::publish")),
+        Some("seed in flight".to_string())
+    );
+    h.press(&mut vcx, "escape");
+    h.deliver(
+        &mut vcx,
+        Delivery::Calibration(seed_outcome(
+            sent[0].0,
+            "repo_fit",
+            draft,
+            vec![fit_result("repo_fit", "repo", 0.0101)],
+        )),
+    );
+    assert_eq!(h.draft_params(&vcx, "repo_fit"), None);
+    h.press(&mut vcx, "s");
+    // The empty publish's `publish sent no documents` stays beside it.
+    assert!(
+        h.notices(&vcx).contains(&"no draft to seed".to_string()),
+        "{:?}",
+        h.notices(&vcx)
+    );
+    assert_eq!(h.confirm_text(&vcx), None);
+
+    // A full queue at `y` is the queue's notice; the draft stands.
+    h.press(&mut vcx, "l");
+    let draft = h.draft_params(&vcx, "repo_fit").expect("a draft");
+    h.requests();
+    h.data.fill_for_tests();
+    h.press(&mut vcx, "s");
+    assert!(h.confirm_text(&vcx).is_some());
+    h.press(&mut vcx, "y");
+    assert!(
+        h.notices(&vcx).contains(&QUEUE_FULL.to_string()),
+        "{:?}",
+        h.notices(&vcx)
+    );
+    assert_eq!(h.draft_params(&vcx, "repo_fit"), Some(draft));
+    // The channel holds the fillers alone: no seed went out.
+    assert!(seeds(&h.requests()).is_empty());
+    // Nothing is in flight after a refusal: `s` asks again.
+    h.press(&mut vcx, "s");
+    assert!(h.confirm_text(&vcx).is_some());
+    h.press(&mut vcx, "n");
+}
+
+/// A seed in flight when a config push marks its stage stale is
+/// forgotten at the push, under `seed answered after the stage changed —
+/// run again`: its late answer, computed over the old definition, is
+/// dropped, so the stale cards stand, nothing says `seeded`, the draft
+/// stands and `s` may ask again. A publish in flight across a push that
+/// stales any stage is forgotten the same way.
+#[gpui::test]
+fn a_seed_answer_after_a_stale_config_push_is_dropped_with_a_notice(cx: &mut gpui::TestAppContext) {
+    let (h, mut vcx) = open_spx(cx, Some("repo_fit"));
+    h.load_fits(&mut vcx, "SPX");
+    h.press(&mut vcx, "enter");
+    h.press(&mut vcx, "l");
+    let draft = h.draft_params(&vcx, "repo_fit").expect("a draft");
+    h.requests();
+    h.press(&mut vcx, "s");
+    h.press(&mut vcx, "y");
+    let tag = seeds(&h.requests())[0].0;
+
+    h.set_config(&mut vcx, noisier_repo_fit());
+    assert_eq!(h.card_tone(&vcx, "repo_fit"), Tone::Stale);
+    assert_eq!(
+        h.card_status(&vcx, "repo_curve"),
+        "not run",
+        "downstream never ran here"
+    );
+    assert_eq!(
+        h.notices(&vcx),
+        vec!["seed answered after the stage changed \u{2014} run again".to_string()]
+    );
+    assert_eq!(
+        h.fit_stage(&vcx).as_deref(),
+        Some("repo_fit"),
+        "the view stays"
+    );
+    assert_eq!(h.draft_params(&vcx, "repo_fit"), Some(draft.clone()));
+
+    h.deliver(
+        &mut vcx,
+        Delivery::Calibration(seed_outcome(
+            tag,
+            "repo_fit",
+            draft.clone(),
+            vec![
+                fit_result("repo_fit", "repo", 0.0101),
+                result("repo_curve", "61 points"),
+                result("publish", "2 series"),
+            ],
+        )),
+    );
+    assert_eq!(
+        h.card_tone(&vcx, "repo_fit"),
+        Tone::Stale,
+        "the stale card stands"
+    );
+    assert_eq!(
+        h.card_status(&vcx, "repo_curve"),
+        "not run",
+        "the dropped answer's downstream results never merge"
+    );
+    assert_eq!(h.card_status(&vcx, "publish"), "not run");
+    assert_eq!(
+        h.result_fit_level(&vcx, "repo_fit"),
+        Some(0.01),
+        "the old filter"
+    );
+    assert_eq!(
+        h.card_status_full(&vcx, "repo_fit"),
+        "09:30:15 \u{b7} 6 knots"
+    );
+    assert_eq!(h.fit_stat(&vcx, "last run").as_deref(), Some("09:30:15"));
+    assert_eq!(h.draft_params(&vcx, "repo_fit"), Some(draft.clone()));
+    assert_eq!(
+        h.notices(&vcx),
+        vec!["seed answered after the stage changed \u{2014} run again".to_string()]
+    );
+    // The flight is over: `s` asks again.
+    h.press(&mut vcx, "s");
+    assert_eq!(
+        h.confirm_text(&vcx).as_deref(),
+        Some("Replace the repo_fit filter state with the draft? y/n")
+    );
+    h.press(&mut vcx, "n");
+
+    // A publish out across a push: forgotten, its rows never uploaded.
+    h.press(&mut vcx, "p");
+    h.press(&mut vcx, "y");
+    let reqs = h.requests();
+    let publish = calibrates(&reqs);
+    assert_eq!(publish.len(), 1, "{reqs:?}");
+    h.set_config(&mut vcx, builtin_config());
+    assert_eq!(h.card_tone(&vcx, "repo_fit"), Tone::Stale);
+    assert_eq!(
+        h.notices(&vcx),
+        vec!["publish answered after the stage changed \u{2014} run again".to_string()]
+    );
+    h.deliver(
+        &mut vcx,
+        Delivery::Calibration(draft_publish_outcome(
+            publish[0].tag,
+            "repo_fit",
+            draft,
+            vec![rates_doc("SPX", "repo"), rates_doc("SPX", "box")],
+        )),
+    );
+    let reqs = h.requests();
+    assert_eq!(upload_count(&reqs), 0, "nothing is uploaded: {reqs:?}");
+    assert_eq!(
+        h.card_status(&vcx, "publish"),
+        "not run",
+        "the dropped answer's publish result never merges"
+    );
+    assert_eq!(h.card_tone(&vcx, "repo_fit"), Tone::Stale);
+    h.press(&mut vcx, "p");
+    assert!(h.confirm_text(&vcx).is_some(), "the flight is over");
+    h.press(&mut vcx, "n");
 }
