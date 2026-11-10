@@ -44210,6 +44210,27 @@ run_mutation "calibration publish: y sends the publish action" \
   geode-calibration \
   p_arms_the_confirm_bar_and_y_publishes_from_the_filter
 
+# `y` is the one route to the seed request too; a confirm that drops the
+# submission leaves the bar answered, the draft standing and nothing sent.
+run_mutation "calibration seed: y sends the seed action" \
+  crates/geode-calibration/src/tile/verbs.rs \
+  '            Pending::Seed { stage, params } => self.submit_seed(stage, params, cx),' \
+  '            Pending::Seed { .. } => {}' \
+  geode-calibration \
+  s_seeds_after_confirmation_and_the_answer_drops_the_draft
+
+# A publish from a draft sends the parameters the question captured or
+# nothing: `y` compares them with the draft the view holds then, a draft
+# gone or moved since being a refusal. Reading every draft as unchanged
+# publishes captured parameters nobody was asked about.
+run_mutation "calibration publish: a changed draft refuses y" \
+  crates/geode-calibration/src/tile/fit.rs \
+  '            .is_some_and(|d| !d.differs_from(params))' \
+  '            .is_some_and(|_| true)
+            || !params.is_empty()' \
+  geode-calibration \
+  y_is_refused_when_the_draft_changed_since_the_prompt
+
 # ---- Calibration tile: the dialog door ----
 
 # A held, dropped pipeline is painted but is not in the configuration the
