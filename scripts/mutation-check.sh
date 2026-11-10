@@ -44231,6 +44231,18 @@ run_mutation "calibration publish: a changed draft refuses y" \
   geode-calibration \
   y_is_refused_when_the_draft_changed_since_the_prompt
 
+# A seed's answer reports its stage and everything downstream, so a push
+# that stales a downstream stage through another branch must forget the
+# seed too, or its late answer clears that card's mark with a result
+# computed over the old definition. Checking the seed's own stage alone
+# lets the answer through.
+run_mutation "calibration seed: a stale downstream forgets the seed" \
+  crates/geode-calibration/src/tile/data.rs \
+  '                    .is_some_and(|s| reaches(&new, &s.stage, &found.stale));' \
+  '                    .is_some_and(|s| found.stale.contains(&s.stage));' \
+  geode-calibration \
+  a_seed_whose_downstream_went_stale_is_forgotten_too
+
 # ---- Calibration tile: the dialog door ----
 
 # A held, dropped pipeline is painted but is not in the configuration the
