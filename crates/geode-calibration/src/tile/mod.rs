@@ -47,7 +47,7 @@ use crate::core::layout::Move;
 use crate::core::menu::OPEN_STAGE;
 use crate::core::model::GraphModel;
 use data::{Fetch, Sources};
-use fit::{FitCache, View};
+use fit::{FitCache, Restored, View};
 use keys::{FilterField, Viewport};
 use menu::MenuState;
 use paint::{Chrome, Hints};
@@ -220,6 +220,10 @@ pub struct CalibrationTile {
     /// to another stage or closed, back when it returns. The open view's
     /// own draft is not here. Dropped with the underlying and the pipeline.
     drafts: BTreeMap<StageName, Draft>,
+    /// The underlying every draft, open or parked, was edited or restored
+    /// under: a load of another underlying drops them, and the session
+    /// saves it beside each so a restore binds them the same way.
+    drafts_underlying: Option<String>,
     /// The tag of the last `Evaluate` sent, apart from `last_user_tag`: a
     /// held key sends many and only the newest answer paints, and an
     /// evaluation is never a publish answer.
@@ -228,10 +232,12 @@ pub struct CalibrationTile {
     /// the cached chart model is rebuilt on the next render after it did.
     fit_version: u64,
     fit_cache: Option<FitCache>,
-    /// The session's drafts and open view, parked until the live pipeline
-    /// is known: a draft is kept only for a fit stage with its knot count.
-    restored_drafts: BTreeMap<StageName, Draft>,
-    restored_fit: Option<(StageName, bool)>,
+    /// The session's drafts and open view, each bound to the underlying it
+    /// was saved under, parked until the tile's underlying and the live
+    /// pipeline are known: a draft is kept only on a tile showing that
+    /// underlying, for a fit stage with its knot count.
+    restored_drafts: BTreeMap<StageName, Restored<Draft>>,
+    restored_fit: Option<Restored<(StageName, bool)>>,
     /// Every action id the dispatch door received, so a test proves a key
     /// reached the tile through the real keymap rather than calling a verb.
     #[cfg(test)]
@@ -361,6 +367,7 @@ impl CalibrationTile {
             header: Header::default(),
             view: View::Graph,
             drafts: BTreeMap::new(),
+            drafts_underlying: None,
             evaluate_tag: None,
             fit_version: 0,
             fit_cache: None,
@@ -371,8 +378,8 @@ impl CalibrationTile {
         };
         tile.last_following = tile.frame.read(cx).following();
         tile.refresh(cx);
-        // The config may already be there: the session's drafts and view
-        // are adopted now, else when it arrives.
+        // The config and the underlying may already be there: the
+        // session's drafts and view are adopted now, else when they are.
         tile.adopt_restored(cx);
         tile
     }
@@ -834,8 +841,9 @@ impl CalibrationTile {
     }
 
     /// `{ underlying, pipeline, cursor }`, each while set, then every
-    /// draft under `drafts.<stage>` as `{ params }` and, while the fit
-    /// view is open, `fit = { stage, residuals }`. The pipeline is the one
+    /// draft under `drafts.<stage>` as `{ params, underlying }` and, while
+    /// the fit view is open, `fit = { stage, residuals, underlying }`, the
+    /// underlying being the one the draft was made under. The pipeline is the one
     /// shown: a record saved without one restores to the first pipeline
     /// of the config as it is then, so once the tile knows which that is
     /// it saves the name.

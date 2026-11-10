@@ -10,15 +10,17 @@
 use std::time::Instant;
 
 use geode_core::calibration::{
-    CalibrationOutcome, Fit, FitStats, REQUEST_STAGE, RunAction, Series, StagePayload, StageResult,
-    StageStatus, TermPoints,
+    BUILTIN_CALIBRATION, CalibrationOutcome, Fit, FitStats, REQUEST_STAGE, RunAction, Series,
+    StagePayload, StageResult, StageStatus, TermPoints,
 };
 use geode_data::Request;
 use geode_shell::keymap::KeyContext;
 use geode_shell::module::Delivery;
 
 use super::data::{KEY, calibrates, result, run_outcome};
-use super::harness::{Harness, builtin_config, open_with, restored};
+use super::harness::{Harness, builtin_config, config_from, open_with, restored};
+use crate::content::CalibrationConfig;
+use crate::core::model::Tone;
 
 const KNOTS: [f64; 6] = [0.25, 0.5, 1.0, 2.0, 3.0, 5.0];
 const BP: f64 = 1.0e-4;
@@ -164,6 +166,12 @@ impl Harness {
 
     fn completions(&self, vcx: &gpui::VisualTestContext, line: &str) -> Vec<String> {
         vcx.read(|cx| self.content.completions(line, line.len(), cx))
+    }
+
+    /// Whether a field of the tile holds the window's focus, through the
+    /// shell's door.
+    fn holds_focus(&self, vcx: &mut gpui::VisualTestContext) -> bool {
+        vcx.update(|window, cx| self.content.holds_focus(window, cx))
     }
 
     /// Every source answered, the run taken and answered with both fits'
@@ -776,8 +784,14 @@ fn the_draft_and_the_open_view_round_trip_through_the_session(cx: &mut gpui::Tes
         .expect("the draft's params");
     assert_eq!(draft.len(), 6);
     assert!(close(draft[0].as_float().unwrap(), 0.01 + BP), "{draft:?}");
+    assert_eq!(
+        record["drafts"]["repo_fit"]["underlying"].as_str(),
+        Some("SPX"),
+        "a draft is bound to the underlying it was made under"
+    );
     assert_eq!(record["fit"]["stage"].as_str(), Some("repo_fit"));
     assert_eq!(record["fit"]["residuals"].as_bool(), Some(false));
+    assert_eq!(record["fit"]["underlying"].as_str(), Some("SPX"));
 
     // Closed, the view leaves the record and the draft stays in it.
     h.press(&mut vcx, "escape");
@@ -891,4 +905,277 @@ fn colon_fit_and_graph_switch_views(cx: &mut gpui::TestAppContext) {
         h.command(&mut vcx, "fit repo_fit"),
         Err(crate::core::menu::NO_PIPELINE.to_string())
     );
+}
+
+/// A dropped draft takes its answer with it: an evaluation still out when
+/// `shift+r` reverts, when `h` steps back onto the filter, or when a
+/// refused resubmission supersedes it, lands on nothing, so no dashed
+/// curve ever paints without a draft behind it.
+#[gpui::test]
+fn a_late_evaluate_answer_after_revert_paints_nothing(cx: &mut gpui::TestAppContext) {
+    let (h, mut vcx) = open_spx(cx, Some("repo_fit"));
+    h.load_fits(&mut vcx, "SPX");
+    h.press(&mut vcx, "enter");
+
+    // Revert with the answer still out.
+    h.press(&mut vcx, "l");
+    let tag = evaluates(&h.requests())[0].0;
+    h.press(&mut vcx, "shift-r");
+    assert_eq!(h.draft_params(&vcx, "repo_fit"), None);
+    h.deliver(
+        &mut vcx,
+        Delivery::Calibration(evaluate_outcome(tag, "repo_fit", "repo", 0.0101)),
+    );
+    assert_eq!(h.draft_fit_level(&vcx), None, "no draft, no curve");
+    assert_eq!(h.fit_slot_labels(&mut vcx), ["repo", "filter", "residual"]);
+
+    // Back onto the filter with the answer still out.
+    h.press(&mut vcx, "l");
+    let tag = evaluates(&h.requests())[0].0;
+    h.press(&mut vcx, "h");
+    assert_eq!(h.draft_params(&vcx, "repo_fit"), None);
+    assert!(evaluates(&h.requests()).is_empty());
+    h.deliver(
+        &mut vcx,
+        Delivery::Calibration(evaluate_outcome(tag, "repo_fit", "repo", 0.0101)),
+    );
+    assert_eq!(h.draft_fit_level(&vcx), None);
+    assert_eq!(h.fit_slot_labels(&mut vcx), ["repo", "filter", "residual"]);
+
+    // A refused resubmission forgets the one before it: the draft has
+    // moved on from what that one evaluated.
+    h.press(&mut vcx, "l");
+    let first = evaluates(&h.requests())[0].0;
+    h.data.fill_for_tests();
+    h.press(&mut vcx, "l");
+    assert_eq!(h.notices(&vcx), vec!["calibration queue full".to_string()]);
+    assert_eq!(h.evaluate_tag(&vcx), None);
+    h.deliver(
+        &mut vcx,
+        Delivery::Calibration(evaluate_outcome(first, "repo_fit", "repo", 0.0101)),
+    );
+    assert_eq!(
+        h.draft_fit_level(&vcx),
+        None,
+        "the first step's curve is not the two-step draft's"
+    );
+    let params = h.draft_params(&vcx, "repo_fit").expect("the draft stands");
+    assert!(close(params[0], 0.01 + 2.0 * BP), "{params:?}");
+    // The undo back onto the filter drops the draft the same way; a
+    // reverted draft's later answer still paints nothing after a new
+    // draft is made and answered under its own tag.
+    h.press(&mut vcx, "u");
+    h.press(&mut vcx, "u");
+    assert_eq!(h.draft_params(&vcx, "repo_fit"), None);
+    assert_eq!(h.draft_fit_level(&vcx), None);
+}
+
+/// A scope flip while a value is being typed: the view closes with the
+/// field, which is blurred in its own window on a deferral rather than
+/// dropped focused, so the keyboard still routes to the graph afterwards.
+#[gpui::test]
+fn a_scope_flip_while_typing_blurs_the_field_and_the_keys_still_route(
+    cx: &mut gpui::TestAppContext,
+) {
+    let (h, mut vcx) = open_with(cx, Some(builtin_config()), None);
+    h.follow_a(&mut vcx);
+    h.flip_to(&mut vcx, "SPX");
+    h.load_fits(&mut vcx, "SPX");
+    assert_eq!(h.command(&mut vcx, "fit repo_fit"), Ok(()));
+    h.press(&mut vcx, "i");
+    assert_eq!(h.key_context(&vcx), fit_insert());
+    assert!(h.holds_focus(&mut vcx), "the field holds the keyboard");
+
+    h.flip_to(&mut vcx, "NDX");
+    assert_eq!(h.fit_stage(&vcx), None, "the view closed");
+    assert_eq!(h.key_context(&vcx), graph());
+    assert!(!h.holds_focus(&mut vcx), "the field is gone");
+    h.draw(&mut vcx);
+    // The graph's keys route again: `l` from repo_fit reaches its consumer.
+    assert_eq!(h.cursor(&vcx).as_deref(), Some("repo_fit"));
+    h.press(&mut vcx, "l");
+    assert_eq!(
+        h.dispatched().last().map(String::as_str),
+        Some("calibration::cursor_right")
+    );
+    assert_eq!(h.cursor(&vcx).as_deref(), Some("repo_curve"));
+    // The keyboard route is unchanged: `escape` cancels the typing alone.
+    let reqs = h.requests();
+    let (asked, after) = h.answer_all_from(&mut vcx, reqs, "NDX");
+    assert_eq!(asked.len(), 3);
+    let runs = calibrates(&after);
+    h.deliver(
+        &mut vcx,
+        Delivery::Calibration(run_outcome(
+            KEY,
+            runs[0].tag,
+            vec![points_result(), fit_result("repo_fit", "repo", 0.03)],
+        )),
+    );
+    assert_eq!(h.command(&mut vcx, "fit repo_fit"), Ok(()));
+    h.press(&mut vcx, "i");
+    assert_eq!(h.key_context(&vcx), fit_insert());
+    h.press(&mut vcx, "escape");
+    assert_eq!(h.key_context(&vcx), fit());
+    assert!(!h.holds_focus(&mut vcx));
+}
+
+/// A session saved under SPX restored on a tile that comes to show NDX:
+/// the draft and the view are bound to SPX, so neither is adopted, the
+/// graph shows, nothing is evaluated after NDX's first run, and the record
+/// no longer carries them. A tile that adopted them under its own SPX and
+/// is then flipped to NDX drops them the same way.
+#[gpui::test]
+fn a_session_saved_under_spx_is_not_restored_under_ndx(cx: &mut gpui::TestAppContext) {
+    let (h, mut vcx) = open_spx(cx, Some("repo_fit"));
+    h.load_fits(&mut vcx, "SPX");
+    h.press(&mut vcx, "enter");
+    h.press(&mut vcx, "l");
+    let record = h.serialize(&vcx);
+    assert_eq!(
+        record["drafts"]["repo_fit"]["underlying"].as_str(),
+        Some("SPX")
+    );
+
+    // A following tile has no underlying of its own until its group's
+    // scope names one; the record's drafts and view wait, bound to SPX.
+    let mut following = record.clone();
+    following.remove("underlying");
+    let (h, mut vcx) = open_with(cx, Some(builtin_config()), Some(following));
+    assert_eq!(h.fit_stage(&vcx), None, "nothing to adopt yet");
+    assert!(
+        h.serialize(&vcx).get("drafts").is_some(),
+        "parked, still saved"
+    );
+    h.follow_a(&mut vcx);
+    h.flip_to(&mut vcx, "NDX");
+    assert_eq!(h.title(&vcx), "Calibration \u{b7} NDX");
+    assert_eq!(
+        h.fit_stage(&vcx),
+        None,
+        "SPX's view does not open under NDX"
+    );
+    assert_eq!(h.key_context(&vcx), graph());
+    assert_eq!(h.draft_params(&vcx, "repo_fit"), None);
+    let saved = h.serialize(&vcx);
+    assert!(saved.get("drafts").is_none(), "{saved:?}");
+    assert!(saved.get("fit").is_none(), "{saved:?}");
+    let reqs = h.requests();
+    let (asked, after) = h.answer_all_from(&mut vcx, reqs, "NDX");
+    assert_eq!(asked.len(), 3);
+    let runs = calibrates(&after);
+    assert_eq!(runs.len(), 1, "{after:?}");
+    h.deliver(
+        &mut vcx,
+        Delivery::Calibration(run_outcome(
+            KEY,
+            runs[0].tag,
+            vec![points_result(), fit_result("repo_fit", "repo", 0.03)],
+        )),
+    );
+    assert!(
+        evaluates(&h.requests()).is_empty(),
+        "nothing is evaluated for NDX"
+    );
+    assert_eq!(h.command(&mut vcx, "fit repo_fit"), Ok(()));
+    assert_eq!(h.draft_params(&vcx, "repo_fit"), None);
+    assert_eq!(h.fit_row_values(&vcx)[0], "3.00%", "NDX's filter alone");
+
+    // Adopted under the tile's own SPX, then flipped to NDX: gone.
+    let (h, mut vcx) = open_with(cx, Some(builtin_config()), Some(record));
+    assert_eq!(h.fit_stage(&vcx).as_deref(), Some("repo_fit"));
+    assert!(h.draft_params(&vcx, "repo_fit").is_some());
+    h.follow_a(&mut vcx);
+    h.flip_to(&mut vcx, "NDX");
+    assert_eq!(h.fit_stage(&vcx), None);
+    assert_eq!(h.draft_params(&vcx, "repo_fit"), None);
+    assert!(h.serialize(&vcx).get("drafts").is_none());
+}
+
+/// The builtin with repo_fit's `process_noise` changed: the stage's
+/// definition moves, its knots do not.
+fn noisier_repo_fit() -> CalibrationConfig {
+    let text = BUILTIN_CALIBRATION.replacen(
+        "process_noise     = 1.0e-4",
+        "process_noise     = 2.0e-4",
+        1,
+    );
+    assert_ne!(text, BUILTIN_CALIBRATION);
+    let config = config_from(&text);
+    assert!(config.diagnostics.is_empty(), "{:?}", config.diagnostics);
+    config
+}
+
+/// The builtin with repo_fit's knots cut to five (the first `knots` line
+/// is repo_fit's; box_fit keeps six).
+fn fewer_repo_knots() -> CalibrationConfig {
+    let text = BUILTIN_CALIBRATION.replacen(
+        "knots             = [0.25, 0.5, 1.0, 2.0, 3.0, 5.0]",
+        "knots             = [0.5, 1.0, 2.0, 3.0, 5.0]",
+        1,
+    );
+    assert_ne!(text, BUILTIN_CALIBRATION);
+    let config = config_from(&text);
+    assert!(config.diagnostics.is_empty(), "{:?}", config.diagnostics);
+    config
+}
+
+/// A config push keeps the view, its draft and its curve while the stage
+/// survives with the knot count it opened on (its result going stale as
+/// on the graph); a push that changes the knots closes the view under a
+/// status notice and drops its draft, a parked draft of an untouched
+/// stage standing.
+#[gpui::test]
+fn a_config_push_keeps_the_view_while_the_stage_keeps_its_knots(cx: &mut gpui::TestAppContext) {
+    let (h, mut vcx) = open_spx(cx, Some("repo_fit"));
+    h.load_fits(&mut vcx, "SPX");
+    h.press(&mut vcx, "enter");
+    // A parked draft on box_fit, then back to repo_fit with one of its own.
+    h.press(&mut vcx, "]");
+    h.press(&mut vcx, "l");
+    h.requests();
+    h.press(&mut vcx, "[");
+    h.press(&mut vcx, "l");
+    let tag = evaluates(&h.requests())[0].0;
+    h.deliver(
+        &mut vcx,
+        Delivery::Calibration(evaluate_outcome(tag, "repo_fit", "repo", 0.0101)),
+    );
+    let stepped = h.draft_params(&vcx, "repo_fit").expect("a draft");
+
+    h.set_config(&mut vcx, noisier_repo_fit());
+    assert_eq!(
+        h.fit_stage(&vcx).as_deref(),
+        Some("repo_fit"),
+        "the view stays"
+    );
+    assert_eq!(h.draft_params(&vcx, "repo_fit"), Some(stepped.clone()));
+    assert_eq!(h.draft_fit_level(&vcx), Some(0.0101), "the curve stays");
+    assert_eq!(h.card_tone(&vcx, "repo_fit"), Tone::Stale);
+    assert_eq!(h.fit_row_values(&vcx)[0], "1.01%");
+    assert!(h.notices(&vcx).is_empty(), "{:?}", h.notices(&vcx));
+
+    h.set_config(&mut vcx, fewer_repo_knots());
+    assert_eq!(h.fit_stage(&vcx), None, "five knots are not six");
+    assert_eq!(h.key_context(&vcx), graph());
+    assert_eq!(h.cursor(&vcx).as_deref(), Some("repo_fit"));
+    assert_eq!(h.title(&vcx), "Calibration \u{b7} SPX");
+    assert_eq!(
+        h.notices(&vcx),
+        vec!["repo_fit changed \u{2014} fit view closed".to_string()]
+    );
+    assert_eq!(h.draft_params(&vcx, "repo_fit"), None, "its draft went");
+    assert!(
+        h.draft_params(&vcx, "box_fit").is_some(),
+        "box_fit's parked draft stands"
+    );
+    let saved = h.serialize(&vcx);
+    assert!(saved["drafts"].get("repo_fit").is_none(), "{saved:?}");
+    assert!(saved["drafts"].get("box_fit").is_some());
+    // A late answer for the closed view paints nothing when it reopens
+    // on the reshaped stage.
+    h.press(&mut vcx, "enter");
+    assert_eq!(h.fit_stage(&vcx).as_deref(), Some("repo_fit"));
+    assert_eq!(h.draft_params(&vcx, "repo_fit"), None);
+    assert_eq!(h.draft_fit_level(&vcx), None);
 }

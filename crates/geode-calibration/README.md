@@ -287,13 +287,18 @@ and the pane shows `—` in every row. Hidden, an edit still updates the
 draft but evaluates nothing; one evaluation goes out on show.
 
 A draft parks when the view leaves its stage (`]`, `[`, `escape`) and
-returns with the view, evaluated again so its curve repaints. The session
-saves every draft under `drafts.<stage>` as `{ params }` and the open view
-as `fit = { stage, residuals }`; a restored draft is kept once the
-pipeline is known to hold its stage as a fit with as many knots, and the
-saved view reopens then. A change of underlying or pipeline drops every
-draft and closes the view before anything is asked for the new one; a
-config push keeps the view while its stage survives with the knot count
+returns with the view, evaluated again so its curve repaints. A dropped
+draft (`shift+r`, an undo or step back onto the filter, a reload that
+reshaped its stage) takes its answer with it: an evaluation still out
+lands on nothing, since the answer paints only for a present draft. Every
+draft is bound to the underlying it was made under: the session saves it
+beside each draft (`drafts.<stage> = { params, underlying }`) and the open
+view (`fit = { stage, residuals, underlying }`); a restored draft or view
+is adopted only on a tile showing that underlying, once the pipeline is
+known to hold its stage as a fit with as many knots, and one saved under
+another underlying is dropped. A change of underlying or pipeline drops
+every draft and closes the view before anything is asked for the new one;
+a config push keeps the view while its stage survives with the knot count
 it opened on, else closes it under `{stage} changed — fit view closed`
 and drops its draft.
 
@@ -405,16 +410,20 @@ menu and forgets the publish and uploads in flight with the rest, so `y`
 can never publish for an underlying the question did not name.
 
 The session table holds `underlying`, `pipeline` and `cursor`, each while
-set, then `drafts.<stage> = { params = [..] }` for every draft of the fit
-view and `fit = { stage, residuals }` while the view is open. A record
-without `pipeline` means the config's first pipeline, and once the tile
-knows which that is it saves the name. The launch table
-`{ underlying = "<u>" }` restores through the same reader. The drafts
-and the view are parked until the live pipeline is known (a restored
-tile may see its config later) and adopted then: a draft whose stage is
-not a fit of as many knots is dropped, a view whose stage is gone stays
-closed. The first load of an underlying keeps them; only a change of
-underlying after one was loaded drops them.
+set, then `drafts.<stage> = { params = [..], underlying = "<u>" }` for
+every draft of the fit view and `fit = { stage, residuals, underlying }`
+while the view is open, `<u>` being the underlying the draft was made
+under. A record without `pipeline` means the config's first pipeline, and
+once the tile knows which that is it saves the name. The launch table
+`{ underlying = "<u>" }` restores through the same reader. The drafts and
+the view are parked until the tile's underlying and the live pipeline are
+known (a following tile learns its underlying from its group; a restored
+tile may see its config later) and adopted then, only when the tile shows
+the underlying they were saved under: a draft whose stage is not a fit of
+as many knots is dropped, a view whose stage is gone stays closed, and a
+draft or view of another underlying is dropped rather than shown under
+this one. The first load of the underlying they were saved under keeps
+them; a load of any other drops them.
 
 ## Graph edits
 

@@ -417,14 +417,20 @@ impl CalibrationTile {
     /// tags are forgotten, so its answer is dropped, and the verbs' notices
     /// about it leave with it. A question armed over it is withdrawn, never
     /// answered: `y` must not publish another underlying than the one the
-    /// question named. The menu's rows were about it too. The fit view's
-    /// drafts were one underlying's parameters: when an underlying was
-    /// loaded (a flip, not the first load, which keeps a restored
-    /// session's drafts) they go and the view closes, before anything is
-    /// asked for the next underlying.
-    fn clear_loaded(&mut self, cx: &mut Context<Self>) {
+    /// question named. The menu's rows were about it too. The fit view
+    /// closes and its drafts go when an underlying was loaded and `next`,
+    /// the one about to be, is another (or none), and when the drafts are
+    /// bound to another underlying (`drafts_underlying`); a restored
+    /// session's first load of the underlying it was saved under keeps
+    /// both. Either way before anything is asked for the next one.
+    fn clear_loaded(&mut self, next: Option<&str>, cx: &mut Context<Self>) {
         self.evaluate_tag = None;
-        if self.loaded_for.is_some() {
+        let flipped = self.loaded_for.is_some() && self.loaded_for.as_deref() != next;
+        let bound_elsewhere = self
+            .drafts_underlying
+            .as_deref()
+            .is_some_and(|bound| Some(bound) != next);
+        if flipped || bound_elsewhere {
             self.forget_drafts(cx);
         }
         self.touch_fit();
@@ -474,7 +480,7 @@ impl CalibrationTile {
         self.pipeline_name = Some(name);
         // The hold was the old pipeline's; the new one is live, or nothing.
         self.last_pipeline = None;
-        self.clear_loaded(cx);
+        self.clear_loaded(None, cx);
         // Whether or not anything was loaded, the drafts named the old
         // pipeline's stages.
         self.forget_drafts(cx);
@@ -541,7 +547,7 @@ impl CalibrationTile {
             // under, so only a change the tile follows asks again rather
             // than every frame notification; the tag moves, so a late
             // answer for the old underlying is stale.
-            self.clear_loaded(cx);
+            self.clear_loaded(None, cx);
             self.loaded_for = None;
             self.sources.watches.clear();
             self.read_notices = vec![Notice::status(no_underlying(following))];
@@ -555,9 +561,12 @@ impl CalibrationTile {
         let sources = source_stages(&pipeline);
         let mut only = only;
         if self.loaded_for.as_deref() != Some(u.as_str()) {
-            self.clear_loaded(cx);
+            self.clear_loaded(Some(&u), cx);
             self.loaded_for = Some(u.clone());
             only = None;
+            // A session's drafts and view saved under this underlying are
+            // adopted now (another underlying's are dropped).
+            self.adopt_restored(cx);
         }
         // The watches follow the underlying and the pipeline's sources.
         let batch = join_key(std::slice::from_ref(&u));

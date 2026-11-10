@@ -20,11 +20,14 @@
 //!
 //! A draft parks in `drafts` when the view leaves its stage (`]`, `[`,
 //! `escape`) and comes back when the view returns, evaluated again so its
-//! curve repaints; the session saves every draft and the open view
-//! (`serialize`), and a restored draft is kept only once the pipeline is
-//! known to hold its stage with the same knot count. A change of
-//! underlying or pipeline drops every draft and closes the view
-//! (`data::clear_loaded`): one underlying's parameters are not another's.
+//! curve repaints. Every draft is bound to the underlying it was edited
+//! under (`drafts_underlying`): the session saves it beside each draft and
+//! the open view (`serialize`), a restored draft is adopted only when the
+//! tile shows that underlying and the pipeline holds its stage with the
+//! same knot count, and a load of another underlying, or a pipeline
+//! switch, drops every draft and closes the view (`data::clear_loaded`):
+//! one underlying's parameters are not another's. A dropped draft takes
+//! its answer with it: `deliver_evaluate` paints only for a present draft.
 
 use std::collections::BTreeMap;
 use std::sync::Arc;
@@ -37,7 +40,9 @@ use geode_core::calibration::{
 use geode_core::document::DocumentRows;
 use geode_tile::notice::Notice;
 use gpui::prelude::*;
-use gpui::{App, Context, Entity, Focusable as _, Hsla, SharedString, Window, div};
+use gpui::{
+    AnyWindowHandle, App, Context, Entity, Focusable as _, Hsla, SharedString, Window, div,
+};
 use gpui_component::input::{InputEvent, InputState};
 use gpui_component::v_flex;
 
@@ -52,13 +57,31 @@ use crate::core::menu::{NO_CURSOR, NO_PIPELINE};
 /// nothing to draft from until a run has fitted it.
 pub const NO_FIT_YET: &str = "no fit yet \u{2014} run first";
 
-/// The session keys: every draft under `drafts.<stage>` as `{ params }`,
-/// the open view as `fit = { stage, residuals }`.
+/// The session keys: every draft under `drafts.<stage>` as `{ params,
+/// underlying }`, the open view as `fit = { stage, residuals, underlying
+/// }`; the underlying is the one the draft was edited under, which a
+/// restore binds it to.
 pub(super) const DRAFTS_KEY: &str = "drafts";
 pub(super) const FIT_KEY: &str = "fit";
 const PARAMS_KEY: &str = "params";
 const STAGE_KEY: &str = "stage";
 const RESIDUALS_KEY: &str = "residuals";
+const UNDERLYING_KEY: &str = "underlying";
+
+/// A draft or view read from the session, awaiting adoption.
+pub(super) struct Restored<T> {
+    /// The underlying it was saved under: adopted only on a tile showing
+    /// it.
+    pub underlying: String,
+    pub item: T,
+}
+
+/// The typed value's field with the window it opened in, so a close that
+/// has no window (a scope flip, a config push) can still blur it there.
+pub(crate) struct Typing {
+    pub input: Entity<InputState>,
+    window: AnyWindowHandle,
+}
 
 /// Which view holds the tile below the header. The fit view is boxed:
 /// it carries a draft, a curve and a field, and the graph carries nothing.
@@ -92,7 +115,7 @@ pub(crate) struct FitView {
     /// the next answer lands, so a held key never flickers.
     pub draft_fit: Option<Fit>,
     /// The typed value's field while `i` has it up: the keys are its.
-    pub typing: Option<Entity<InputState>>,
+    pub typing: Option<Typing>,
     /// An evaluation owed: an edit made while hidden, or a draft brought
     /// back before its stage had a fit to evaluate against. Sent once on
     /// show, or once the fit is in.
@@ -153,9 +176,10 @@ fn footer_of(stage: &Stage) -> SharedString {
 }
 
 /// The `drafts` table of a session record: each stage's draft, from its
-/// `params` array of floats. An entry of another shape is skipped, not
+/// `params` array of floats, bound to its `underlying`. An entry of
+/// another shape, or without an underlying to bind it to, is skipped, not
 /// read halfway.
-pub(super) fn read_session_drafts(record: &toml::Table) -> BTreeMap<StageName, Draft> {
+pub(super) fn read_session_drafts(record: &toml::Table) -> BTreeMap<StageName, Restored<Draft>> {
     let mut out = BTreeMap::new();
     let Some(drafts) = record.get(DRAFTS_KEY).and_then(toml::Value::as_table) else {
         return out;
@@ -172,21 +196,35 @@ pub(super) fn read_session_drafts(record: &toml::Table) -> BTreeMap<StageName, D
         else {
             continue;
         };
-        out.insert(stage.clone(), Draft::from_filter(stage, &params));
+        let Some(underlying) = entry.get(UNDERLYING_KEY).and_then(toml::Value::as_str) else {
+            continue;
+        };
+        out.insert(
+            stage.clone(),
+            Restored {
+                underlying: underlying.to_string(),
+                item: Draft::from_filter(stage, &params),
+            },
+        );
     }
     out
 }
 
 /// The `fit` table of a session record: the open view's stage and its
-/// residual toggle (shown when unsaid). `None` without a stage.
-pub(super) fn read_session_fit(record: &toml::Table) -> Option<(StageName, bool)> {
+/// residual toggle (shown when unsaid), bound to its `underlying`. `None`
+/// without a stage or an underlying.
+pub(super) fn read_session_fit(record: &toml::Table) -> Option<Restored<(StageName, bool)>> {
     let fit = record.get(FIT_KEY)?.as_table()?;
     let stage = fit.get(STAGE_KEY)?.as_str()?.to_string();
     let residuals = fit
         .get(RESIDUALS_KEY)
         .and_then(toml::Value::as_bool)
         .unwrap_or(true);
-    Some((stage, residuals))
+    let underlying = fit.get(UNDERLYING_KEY)?.as_str()?.to_string();
+    Some(Restored {
+        underlying,
+        item: (stage, residuals),
+    })
 }
 
 impl CalibrationTile {
@@ -289,14 +327,27 @@ impl CalibrationTile {
 
     /// Back to the graph with the cursor on the stage; the draft parks in
     /// `drafts` and an evaluation out is forgotten (its answer would paint
-    /// no view). A typed value still up is dropped with the view: the
-    /// keyboard route cancels it first (`leave_fit`), and the shell's
-    /// render takes the keyboard back when nothing holds it.
+    /// no view). A typed value still up (a scope flip or a config push
+    /// closing the view, which have no window) is blurred in its own
+    /// window on a deferral, as the confirm bar's withdrawal blurs its
+    /// prompt: a focused handle dropped unblurred would leave the window
+    /// with no focus the shell can route keys through. The keyboard route
+    /// cancels it first (`leave_fit`).
     pub(crate) fn close_fit(&mut self, cx: &mut Context<Self>) {
         let Some(v) = self.fit_view_mut() else {
             return;
         };
         let stage = v.stage.clone();
+        if let Some(typing) = v.typing.take() {
+            let focus = typing.input.read(cx).focus_handle(cx);
+            cx.defer(move |cx| {
+                let _ = typing.window.update(cx, |_, window, cx| {
+                    if focus.is_focused(window) {
+                        window.blur(cx);
+                    }
+                });
+            });
+        }
         self.park_draft();
         self.view = View::Graph;
         self.evaluate_tag = None;
@@ -329,15 +380,34 @@ impl CalibrationTile {
     /// Every draft gone, open or parked, and the view closed: the
     /// underlying or the pipeline changed under them.
     pub(super) fn forget_drafts(&mut self, cx: &mut Context<Self>) {
+        if self.fit_view().is_some() {
+            self.drop_draft();
+            self.close_fit(cx);
+        }
+        self.drafts.clear();
+        self.drafts_underlying = None;
+        self.evaluate_tag = None;
+        self.touch_fit();
+    }
+
+    /// The open view's draft and its curve go, and nothing is owed for
+    /// it. An evaluation still out keeps its tag: `deliver_evaluate`
+    /// paints only for a present draft, so its answer lands on nothing.
+    fn drop_draft(&mut self) {
         if let Some(v) = self.fit_view_mut() {
             v.draft = None;
             v.draft_fit = None;
             v.evaluate_due = false;
-            self.close_fit(cx);
         }
-        self.drafts.clear();
-        self.evaluate_tag = None;
         self.touch_fit();
+    }
+
+    /// A draft is being made or brought back: every draft is bound to the
+    /// underlying loaded now, so a load of another drops them.
+    fn bind_drafts(&mut self) {
+        if self.drafts_underlying.is_none() {
+            self.drafts_underlying = self.loaded_for.clone();
+        }
     }
 
     /// `]` and `[`: the next or previous fit stage of the live pipeline,
@@ -360,22 +430,44 @@ impl CalibrationTile {
     }
 
     /// The session's record read when the tile was built, adopted once
-    /// the live pipeline is known: a draft whose stage is a fit of the
-    /// pipeline with as many knots as it has parameters is kept, any
-    /// other dropped, and the saved view reopens on its stage.
+    /// the tile's underlying and the live pipeline are known: a draft or
+    /// view saved under another underlying is dropped at once (its
+    /// parameters are not this underlying's), one saved under this
+    /// underlying waits for the pipeline, and then a draft whose stage is
+    /// a fit with as many knots as it has parameters is kept, any other
+    /// dropped, and the saved view reopens on its stage. Runs when the
+    /// tile is built, when a config arrives and when an underlying loads.
     pub(super) fn adopt_restored(&mut self, cx: &mut Context<Self>) {
         if self.restored_drafts.is_empty() && self.restored_fit.is_none() {
             return;
         }
+        let Some(underlying) = self.underlying(cx) else {
+            return;
+        };
+        self.restored_drafts
+            .retain(|_, r| r.underlying == underlying);
+        if self
+            .restored_fit
+            .as_ref()
+            .is_some_and(|r| r.underlying != underlying)
+        {
+            self.restored_fit = None;
+        }
         let Some(pipeline) = self.pipeline() else {
             return;
         };
-        for (stage, draft) in std::mem::take(&mut self.restored_drafts) {
-            if knots_of(&pipeline, &stage) == Some(draft.params.len()) {
-                self.drafts.insert(stage, draft);
+        let mut adopted = false;
+        for (stage, r) in std::mem::take(&mut self.restored_drafts) {
+            if knots_of(&pipeline, &stage) == Some(r.item.params.len()) {
+                self.drafts.insert(stage, r.item);
+                adopted = true;
             }
         }
-        if let Some((stage, residuals)) = self.restored_fit.take() {
+        if adopted {
+            self.drafts_underlying = Some(underlying);
+        }
+        if let Some(r) = self.restored_fit.take() {
+            let (stage, residuals) = r.item;
             // A stage the pipeline lacks, or no longer a fit: the graph.
             let _ = self.enter_fit(&pipeline, &stage, Some(residuals), cx);
         }
@@ -402,23 +494,15 @@ impl CalibrationTile {
             .and_then(|p| knots_of(p, &stage));
         let survives = knots.is_some() && before.is_none_or(|b| Some(b) == knots);
         if !survives {
-            if let Some(v) = self.fit_view_mut() {
-                v.draft = None;
-                v.draft_fit = None;
-                v.evaluate_due = false;
-            }
+            self.drop_draft();
             self.close_fit(cx);
             self.verb_notice = Some(Notice::status(format!(
                 "{stage} changed \u{2014} fit view closed"
             )));
             return;
         }
-        if draft_len.is_some_and(|n| Some(n) != knots)
-            && let Some(v) = self.fit_view_mut()
-        {
-            v.draft = None;
-            v.draft_fit = None;
-            v.evaluate_due = false;
+        if draft_len.is_some_and(|n| Some(n) != knots) {
+            self.drop_draft();
         }
         self.touch_fit();
     }
@@ -492,6 +576,7 @@ impl CalibrationTile {
         if !draft.step(v.cursor, steps) {
             return;
         }
+        self.bind_drafts();
         self.after_edit(cx);
     }
 
@@ -508,13 +593,10 @@ impl CalibrationTile {
 
     /// `shift+r`: the draft and its curve go; the view shows the filter.
     fn fit_revert(&mut self, cx: &mut Context<Self>) {
-        let Some(v) = self.fit_view_mut() else {
+        if self.fit_view().is_none() {
             return;
-        };
-        v.draft = None;
-        v.draft_fit = None;
-        v.evaluate_due = false;
-        self.touch_fit();
+        }
+        self.drop_draft();
         cx.notify();
     }
 
@@ -532,10 +614,7 @@ impl CalibrationTile {
             (None, _) => false,
         };
         if !differs {
-            v.draft = None;
-            v.draft_fit = None;
-            v.evaluate_due = false;
-            self.touch_fit();
+            self.drop_draft();
             cx.notify();
             return;
         }
@@ -600,8 +679,12 @@ impl CalibrationTile {
         })
         .detach();
         input.read(cx).focus_handle(cx).focus(window, cx);
+        let typing = Typing {
+            input,
+            window: window.window_handle(),
+        };
         if let Some(v) = self.fit_view_mut() {
-            v.typing = Some(input);
+            v.typing = Some(typing);
         }
         cx.notify();
     }
@@ -613,7 +696,8 @@ impl CalibrationTile {
 
     /// The typed value's field, for the footer and the focus check.
     pub(super) fn fit_typing(&self) -> Option<&Entity<InputState>> {
-        self.fit_view().and_then(|v| v.typing.as_ref())
+        self.fit_view()
+            .and_then(|v| v.typing.as_ref().map(|t| &t.input))
     }
 
     /// `enter` in the field: the text read as a rate (`1.25%`, `125bp`, a
@@ -644,6 +728,7 @@ impl CalibrationTile {
             .draft
             .get_or_insert_with(|| Draft::from_filter(&v.stage, &filter));
         if draft.set(v.cursor, value) {
+            self.bind_drafts();
             self.after_edit(cx);
         }
         true
@@ -654,10 +739,10 @@ impl CalibrationTile {
     /// focused handle dropped unblurred leaves the window with no focus
     /// the shell can route keys through. `true` when a field was up.
     pub(super) fn cancel_typing(&mut self, window: &mut Window, cx: &mut Context<Self>) -> bool {
-        let Some(input) = self.fit_view_mut().and_then(|v| v.typing.take()) else {
+        let Some(typing) = self.fit_view_mut().and_then(|v| v.typing.take()) else {
             return false;
         };
-        if input.read(cx).focus_handle(cx).is_focused(window) {
+        if typing.input.read(cx).focus_handle(cx).is_focused(window) {
             window.blur(cx);
         }
         cx.notify();
@@ -670,7 +755,9 @@ impl CalibrationTile {
     /// filter state to evaluate against) or before an underlying is
     /// loaded: the evaluation is owed and goes out on show or once the
     /// fit is in. A refusal (the queue full) is a status notice and the
-    /// curve stands; the next edit retries.
+    /// curve stands; the next edit retries. A refusal also forgets the
+    /// evaluation before it: the draft has moved on from what that one
+    /// evaluated, so its late answer must not paint as the draft's curve.
     fn submit_evaluate(&mut self, cx: &mut Context<Self>) {
         let Some(v) = self.fit_view() else {
             return;
@@ -702,7 +789,10 @@ impl CalibrationTile {
                     v.evaluate_due = false;
                 }
             }
-            Err(_) => self.verb_notice = Some(Notice::status(QUEUE_FULL)),
+            Err(_) => {
+                self.evaluate_tag = None;
+                self.verb_notice = Some(Notice::status(QUEUE_FULL));
+            }
         }
         cx.notify();
     }
@@ -720,11 +810,15 @@ impl CalibrationTile {
 
     /// An `Evaluate` answer: only the evaluation last sent is listened
     /// for, so an older answer (a held key's earlier steps) or another
-    /// tile's is dropped, as is one for a stage the view has since left.
-    /// The stage's `Fit` is the draft curve; the synthetic `request` stage
-    /// (a refused or failed request) or a failed stage is a danger notice
-    /// and the curve stands. Nothing here touches `results`: the cards and
-    /// the filter curve are a run's or a seed's to change.
+    /// tile's is dropped, as is one for a stage the view has since left
+    /// and one for a draft that has since gone (reverted, undone back
+    /// onto the filter, dropped by a reload): a dropped draft takes its
+    /// answer with it, whatever tag it carries, so no dashed curve ever
+    /// paints without a draft behind it. The stage's `Fit` is the draft
+    /// curve; the synthetic `request` stage (a refused or failed request)
+    /// or a failed stage is a danger notice and the curve stands. Nothing
+    /// here touches `results`: the cards and the filter curve are a run's
+    /// or a seed's to change.
     pub(crate) fn deliver_evaluate(&mut self, outcome: CalibrationOutcome) {
         if outcome.key != self.key() || self.evaluate_tag != Some(outcome.tag) {
             return;
@@ -733,6 +827,9 @@ impl CalibrationTile {
             return;
         };
         if self.fit_view().is_none_or(|v| v.stage != *stage) {
+            return;
+        }
+        if self.fit_view().is_none_or(|v| v.draft.is_none()) {
             return;
         }
         let failed = match outcome.stages.as_slice() {
@@ -959,12 +1056,13 @@ impl CalibrationTile {
         self.fit_view().map(|v| v.footer.clone())
     }
 
-    /// The `drafts` table of the session record: every draft, open,
-    /// parked or still awaiting the pipeline, as `{ params }` under its
-    /// stage. `None` with none.
+    /// The `drafts` table of the session record: every draft, open or
+    /// parked, as `{ params, underlying }` under its stage, and every
+    /// restored one still awaiting adoption under the underlying it was
+    /// saved with. `None` with none.
     pub(super) fn session_drafts(&self) -> Option<toml::Table> {
         let mut table = toml::Table::new();
-        let entry = |draft: &Draft| {
+        let entry = |draft: &Draft, underlying: &str| {
             let mut t = toml::Table::new();
             t.insert(
                 PARAMS_KEY.into(),
@@ -976,29 +1074,50 @@ impl CalibrationTile {
                         .collect(),
                 ),
             );
+            t.insert(
+                UNDERLYING_KEY.into(),
+                toml::Value::String(underlying.to_string()),
+            );
             toml::Value::Table(t)
         };
-        for (stage, draft) in self.restored_drafts.iter().chain(&self.drafts) {
-            table.insert(stage.clone(), entry(draft));
+        for (stage, r) in &self.restored_drafts {
+            table.insert(stage.clone(), entry(&r.item, &r.underlying));
         }
-        if let Some(v) = self.fit_view()
-            && let Some(draft) = &v.draft
-        {
-            table.insert(v.stage.clone(), entry(draft));
+        if let Some(underlying) = &self.drafts_underlying {
+            for (stage, draft) in &self.drafts {
+                table.insert(stage.clone(), entry(draft, underlying));
+            }
+            if let Some(v) = self.fit_view()
+                && let Some(draft) = &v.draft
+            {
+                table.insert(v.stage.clone(), entry(draft, underlying));
+            }
         }
         (!table.is_empty()).then_some(table)
     }
 
     /// The `fit` table of the session record while the view is open (or
-    /// restored and awaiting its pipeline): `{ stage, residuals }`.
+    /// restored and awaiting adoption): `{ stage, residuals, underlying }`.
+    /// An open view has no underlying only before any loaded, when
+    /// nothing was drafted; it is then not saved.
     pub(super) fn session_fit(&self) -> Option<toml::Table> {
-        let (stage, residuals) = match self.fit_view() {
-            Some(v) => (v.stage.clone(), v.residuals),
-            None => self.restored_fit.clone()?,
+        let (stage, residuals, underlying) = match self.fit_view() {
+            Some(v) => (
+                v.stage.clone(),
+                v.residuals,
+                self.loaded_for
+                    .clone()
+                    .or_else(|| self.drafts_underlying.clone())?,
+            ),
+            None => {
+                let r = self.restored_fit.as_ref()?;
+                (r.item.0.clone(), r.item.1, r.underlying.clone())
+            }
         };
         let mut t = toml::Table::new();
         t.insert(STAGE_KEY.into(), toml::Value::String(stage));
         t.insert(RESIDUALS_KEY.into(), toml::Value::Boolean(residuals));
+        t.insert(UNDERLYING_KEY.into(), toml::Value::String(underlying));
         Some(t)
     }
 
