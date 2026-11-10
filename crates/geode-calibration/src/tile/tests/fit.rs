@@ -94,20 +94,20 @@ fn graph() -> KeyContext {
         .pair("view", "graph")
 }
 
-fn fit() -> KeyContext {
+pub(super) fn fit() -> KeyContext {
     KeyContext::new(crate::KIND)
         .pair("mode", "normal")
         .pair("view", "fit")
 }
 
-fn fit_insert() -> KeyContext {
+pub(super) fn fit_insert() -> KeyContext {
     KeyContext::new(crate::KIND)
         .pair("mode", "insert")
         .pair("view", "fit")
 }
 
 /// The `Evaluate` requests among `reqs`, as `(tag, stage, params)`.
-fn evaluates(reqs: &[Request]) -> Vec<(u64, String, Vec<f64>)> {
+pub(super) fn evaluates(reqs: &[Request]) -> Vec<(u64, String, Vec<f64>)> {
     calibrates(reqs)
         .into_iter()
         .filter_map(|r| match &r.action {
@@ -119,11 +119,11 @@ fn evaluates(reqs: &[Request]) -> Vec<(u64, String, Vec<f64>)> {
 
 impl Harness {
     /// The fit view's stage while it is open.
-    fn fit_stage(&self, vcx: &gpui::VisualTestContext) -> Option<String> {
+    pub(super) fn fit_stage(&self, vcx: &gpui::VisualTestContext) -> Option<String> {
         self.tile.read_with(vcx, |t, _| t.fit_stage())
     }
 
-    fn fit_cursor(&self, vcx: &gpui::VisualTestContext) -> Option<usize> {
+    pub(super) fn fit_cursor(&self, vcx: &gpui::VisualTestContext) -> Option<usize> {
         self.tile.read_with(vcx, |t, _| t.fit_cursor())
     }
 
@@ -132,7 +132,11 @@ impl Harness {
     }
 
     /// The draft of `stage`, open or parked.
-    fn draft_params(&self, vcx: &gpui::VisualTestContext, stage: &str) -> Option<Vec<f64>> {
+    pub(super) fn draft_params(
+        &self,
+        vcx: &gpui::VisualTestContext,
+        stage: &str,
+    ) -> Option<Vec<f64>> {
         self.tile.read_with(vcx, |t, _| t.draft_params(stage))
     }
 
@@ -152,7 +156,7 @@ impl Harness {
     }
 
     /// The pane's parameter row values, as shown.
-    fn fit_row_values(&self, vcx: &gpui::VisualTestContext) -> Vec<String> {
+    pub(super) fn fit_row_values(&self, vcx: &gpui::VisualTestContext) -> Vec<String> {
         self.tile.read_with(vcx, |t, cx| t.fit_row_values(cx))
     }
 
@@ -176,7 +180,7 @@ impl Harness {
 
     /// Every source answered, the run taken and answered with both fits'
     /// curves and the points they read.
-    fn load_fits(&self, vcx: &mut gpui::VisualTestContext, u: &str) -> u64 {
+    pub(super) fn load_fits(&self, vcx: &mut gpui::VisualTestContext, u: &str) -> u64 {
         let tag = self.load(vcx, u);
         self.deliver(
             vcx,
@@ -194,7 +198,7 @@ impl Harness {
     }
 }
 
-fn open_spx(
+pub(super) fn open_spx(
     cx: &mut gpui::TestAppContext,
     cursor: Option<&str>,
 ) -> (Harness, gpui::VisualTestContext) {

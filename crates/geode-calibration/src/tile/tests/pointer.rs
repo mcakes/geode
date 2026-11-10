@@ -1,5 +1,6 @@
 //! The pointer routes, each the twin of a key: a press on a card is the
-//! cursor, a double press `enter`, a right press `.` at the pointer, the
+//! cursor, a double press `enter` (the fit view's own routes are
+//! `fitpaint`), a right press `.` at the pointer, the
 //! wheel the tile's own scroll, a port dragged onto a card `c` + `enter`
 //! through the same connect, a press on a header notice the cursor on the
 //! stage it names. Every event is a real mouse event on the painted
@@ -151,7 +152,7 @@ impl Harness {
         })
     }
 
-    fn menu_is_up(&self, vcx: &VisualTestContext) -> bool {
+    pub(super) fn menu_is_up(&self, vcx: &VisualTestContext) -> bool {
         self.tile.read_with(vcx, |t, _| t.menu_open().is_some())
     }
 }
@@ -172,9 +173,11 @@ fn a_click_moves_the_cursor_and_a_double_click_opens_the_stage(cx: &mut gpui::Te
     );
     assert_eq!(h.dispatched(), Vec::<String>::new(), "no key was involved");
 
-    let box_fit = centre_of(&mut vcx, "calibration-card-7-box_fit");
-    click(&mut vcx, box_fit, 2);
-    assert_eq!(h.cursor(&vcx).as_deref(), Some("box_fit"));
+    // A second press on a stage of any other kind asks the shell (a
+    // `kalman_fit` opens the fit view here instead: `fitpaint`).
+    let parity = centre_of(&mut vcx, "calibration-card-7-parity");
+    click(&mut vcx, parity, 2);
+    assert_eq!(h.cursor(&vcx).as_deref(), Some("parity"));
     assert_eq!(
         h.requested_actions(&mut vcx),
         vec![(TileId(Harness::TILE), ActionId(OPEN_STAGE.to_string()))],
@@ -183,7 +186,7 @@ fn a_click_moves_the_cursor_and_a_double_click_opens_the_stage(cx: &mut gpui::Te
     assert_eq!(
         h.config_object(&vcx)
             .map(|o| (o.doc, o.name, o.seed.is_none())),
-        Some((CALIBRATION_DOC, "box_fit".to_string(), true))
+        Some((CALIBRATION_DOC, "parity".to_string(), true))
     );
 
     // alt+press is the shell's: the cursor stays.
@@ -209,7 +212,7 @@ fn a_click_moves_the_cursor_and_a_double_click_opens_the_stage(cx: &mut gpui::Te
     });
     assert_eq!(
         h.cursor(&vcx).as_deref(),
-        Some("box_fit"),
+        Some("parity"),
         "the shell's press"
     );
 }

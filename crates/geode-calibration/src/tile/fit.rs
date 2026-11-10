@@ -30,6 +30,7 @@
 //! its answer with it: `deliver_evaluate` paints only for a present draft.
 
 use std::collections::BTreeMap;
+use std::rc::Rc;
 use std::sync::Arc;
 
 use geode_chart::xy::XyModel;
@@ -39,17 +40,17 @@ use geode_core::calibration::{
 };
 use geode_core::document::DocumentRows;
 use geode_tile::notice::Notice;
-use gpui::prelude::*;
 use gpui::{
-    AnyWindowHandle, App, Context, Entity, Focusable as _, Hsla, SharedString, Window, div,
+    AnyWindowHandle, App, AppContext as _, Context, Entity, Focusable as _, Hsla, SharedString,
+    Window,
 };
 use gpui_component::input::{InputEvent, InputState};
-use gpui_component::v_flex;
 
 use super::data::QUEUE_FULL;
+use super::fitpaint::PaneRows;
 use super::{CalibrationTile, TITLE};
-use crate::core::fit::{Draft, format_rate, next_fit, parse_value};
-use crate::core::fitmodel::{FitInput, ParamRow, chart, rows};
+use crate::core::fit::{Draft, fit_stages, format_rate, next_fit, parse_value};
+use crate::core::fitmodel::{FitInput, ParamRow, chart, legend, rows};
 use crate::core::layout::Move;
 use crate::core::menu::{NO_CURSOR, NO_PIPELINE};
 
@@ -122,7 +123,20 @@ pub(crate) struct FitView {
     pub evaluate_due: bool,
     /// `{stage} · {series} · {n} knots`, prepared when the view opens.
     pub footer: SharedString,
+    /// The chart's debug selector, `calibration-fit-{tile}-{stage}`,
+    /// prepared when the view opens.
+    pub chart_selector: SharedString,
+    /// The stage's position among the pipeline's fit stages: its hue in
+    /// the series palette.
+    pub hue: usize,
+    /// The pane's rows and their element names, brought up to the fit
+    /// version on the first render after it moved (`fitpaint`).
+    pub rows: PaneRows,
 }
+
+/// The chart's legend: each visible slot's label in its color, then the
+/// note of a missing production curve.
+pub(super) type Legend = Rc<Vec<(SharedString, Hsla)>>;
 
 /// The three theme colors the chart's slots take, read in render and
 /// handed to the model builder; the core stays theme-free.
@@ -136,13 +150,15 @@ pub(crate) struct FitColors {
     pub muted: Hsla,
 }
 
-/// The chart model last built, with what it was built from: the fit
-/// version (results, draft curve, documents, residual toggle, stage) and
-/// the colors. Render reads it; nothing is built per frame.
+/// The chart model and legend last built, with what they were built
+/// from: the fit version (results, draft curve, documents, residual
+/// toggle, stage) and the colors. Render reads them; nothing is built per
+/// frame.
 pub(super) struct FitCache {
     version: u64,
     colors: FitColors,
     model: Arc<XyModel>,
+    legend: Legend,
 }
 
 /// The knot count of `stage` in `pipeline` when it is a `kalman_fit`.
@@ -240,14 +256,14 @@ impl CalibrationTile {
     }
 
     /// The open view, if any.
-    fn fit_view(&self) -> Option<&FitView> {
+    pub(super) fn fit_view(&self) -> Option<&FitView> {
         match &self.view {
             View::Fit(v) => Some(v),
             View::Graph => None,
         }
     }
 
-    fn fit_view_mut(&mut self) -> Option<&mut FitView> {
+    pub(super) fn fit_view_mut(&mut self) -> Option<&mut FitView> {
         match &mut self.view {
             View::Fit(v) => Some(v.as_mut()),
             View::Graph => None,
@@ -300,6 +316,10 @@ impl CalibrationTile {
             return Ok(());
         }
         let footer = footer_of(s);
+        let hue = fit_stages(pipeline)
+            .iter()
+            .position(|name| name == stage)
+            .unwrap_or(0);
         let (kept_residuals, focus) = match self.fit_view() {
             Some(v) => (v.residuals, v.focus),
             None => (true, FitFocus::Chart),
@@ -316,6 +336,9 @@ impl CalibrationTile {
             typing: None,
             evaluate_due: false,
             footer,
+            chart_selector: format!("calibration-fit-{}-{stage}", self.id.0).into(),
+            hue,
+            rows: PaneRows::default(),
         }));
         self.set_cursor(Some(stage.to_string()), cx);
         self.refresh_title();
@@ -508,7 +531,7 @@ impl CalibrationTile {
     }
 
     /// The filter's curve for `stage`: its last result's `Fit` payload.
-    fn filter_of(&self, stage: &str) -> Option<&Fit> {
+    pub(super) fn filter_of(&self, stage: &str) -> Option<&Fit> {
         match &self.results.get(stage)?.payload {
             StagePayload::Fit(fit) => Some(fit),
             _ => None,
@@ -557,10 +580,27 @@ impl CalibrationTile {
         }
     }
 
+    /// A press on a parameter row: the cursor lands on `index`, clamped
+    /// to the parameters, as `j`/`k` end.
+    pub(super) fn set_param_cursor(&mut self, index: usize, cx: &mut Context<Self>) {
+        let count = self.param_count();
+        let Some(v) = self.fit_view_mut() else {
+            return;
+        };
+        if count == 0 {
+            return;
+        }
+        let next = index.min(count - 1);
+        if next != v.cursor {
+            v.cursor = next;
+            cx.notify();
+        }
+    }
+
     /// `h`/`l` (`shift` ten): the cursor's parameter moves `steps` basis
     /// points, the draft starting from the filter when there is none;
     /// refused while the stage has no fit. Then the draft is evaluated.
-    fn fit_step(&mut self, steps: i64, cx: &mut Context<Self>) {
+    pub(super) fn fit_step(&mut self, steps: i64, cx: &mut Context<Self>) {
         let Some(filter) = self.filter_params() else {
             if self.fit_view().is_some() {
                 self.refuse(NO_FIT_YET, cx);
@@ -647,9 +687,10 @@ impl CalibrationTile {
         cx.notify();
     }
 
-    /// `i`: a field over the cursor's row, its placeholder the value
-    /// shown; refused while the stage has no fit to set a value against.
-    fn open_typing(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+    /// `i`: a field in the footer for the cursor's row, its placeholder
+    /// the value shown; refused while the stage has no fit to set a value
+    /// against.
+    pub(super) fn open_typing(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let Some(filter) = self.filter_params() else {
             if self.fit_view().is_some() {
                 self.refuse(NO_FIT_YET, cx);
@@ -914,39 +955,47 @@ impl CalibrationTile {
         }
     }
 
-    /// The chart model for the open view in `colors`, built again only
-    /// when the fit version (results, the draft curve, the documents in
-    /// hand, the residual toggle, the stage) or the colors moved; an empty
-    /// model with no view or no pipeline. The painted pipeline, held or
-    /// live, names the stage, so a view open under a dropped reload keeps
-    /// its chart.
-    pub(crate) fn fit_model(&mut self, colors: FitColors) -> Arc<XyModel> {
+    /// The chart model and legend for the open view in `colors`, built
+    /// again only when the fit version (results, the draft curve, the
+    /// documents in hand, the residual toggle, the stage) or the colors
+    /// moved; an empty model and legend with no view or no pipeline. The
+    /// painted pipeline, held or live, names the stage, so a view open
+    /// under a dropped reload keeps its chart.
+    pub(super) fn fit_prepared(&mut self, colors: FitColors) -> (Arc<XyModel>, Legend) {
         if let Some(cache) = &self.fit_cache
             && cache.version == self.fit_version
             && cache.colors == colors
         {
-            return Arc::clone(&cache.model);
+            return (Arc::clone(&cache.model), Rc::clone(&cache.legend));
         }
-        let model = self.build_fit_model(colors);
+        let (model, legend) = self.build_fit_model(colors);
+        let legend = Rc::new(legend);
         self.fit_cache = Some(FitCache {
             version: self.fit_version,
             colors,
             model: Arc::clone(&model),
+            legend: Rc::clone(&legend),
         });
-        model
+        (model, legend)
     }
 
-    fn build_fit_model(&self, colors: FitColors) -> Arc<XyModel> {
+    /// The chart model alone (`fit_prepared`), for the slot tests.
+    #[cfg(test)]
+    pub(crate) fn fit_model(&mut self, colors: FitColors) -> Arc<XyModel> {
+        self.fit_prepared(colors).0
+    }
+
+    fn build_fit_model(&self, colors: FitColors) -> (Arc<XyModel>, Vec<(SharedString, Hsla)>) {
         let Some(v) = self.fit_view() else {
-            return XyModel::empty();
+            return (XyModel::empty(), Vec::new());
         };
         let Some(pipeline) = self.graph_pipeline() else {
-            return XyModel::empty();
+            return (XyModel::empty(), Vec::new());
         };
         let Some(stage) = pipeline.stage(&v.stage) else {
-            return XyModel::empty();
+            return (XyModel::empty(), Vec::new());
         };
-        chart(&FitInput {
+        let input = FitInput {
             stage,
             filter: self.filter_of(&v.stage),
             draft: v.draft_fit.as_ref(),
@@ -957,15 +1006,12 @@ impl CalibrationTile {
             ring: colors.ring,
             muted: colors.muted,
             version: self.fit_version,
-        })
+        };
+        (chart(&input), legend(&input))
     }
 
     /// The pane's rows for the open view: the parameters (the draft's
     /// values over the filter's), the separator and the stats.
-    #[cfg_attr(
-        not(test),
-        allow(dead_code, reason = "read by the parameter pane once it is painted")
-    )]
     pub(crate) fn fit_rows(&self, cx: &App) -> Vec<ParamRow> {
         let Some(v) = self.fit_view() else {
             return Vec::new();
@@ -1121,27 +1167,6 @@ impl CalibrationTile {
         Some(t)
     }
 
-    /// The view's body until the chart and the pane are painted: a named
-    /// surface so the shell and the tests can tell the view is up, over
-    /// the chart model kept warm (cached: nothing is built per frame).
-    pub(super) fn render_fit_body(&mut self, colors: FitColors) -> gpui::Div {
-        let id = self.id.0;
-        let model = self.fit_model(colors);
-        v_flex()
-            .flex_1()
-            .min_h_0()
-            .items_center()
-            .justify_center()
-            .text_color(colors.muted)
-            .debug_selector(move || format!("calibration-fit-{id}"))
-            .child(div().child(self.fit_footer_text().unwrap_or_default()))
-            .child(
-                div()
-                    .debug_selector(move || format!("calibration-fit-slots-{id}"))
-                    .child(format!("{} slots", model.slots.len())),
-            )
-    }
-
     /// The open view's stage.
     #[cfg(test)]
     pub(crate) fn fit_stage(&self) -> Option<String> {
@@ -1151,6 +1176,12 @@ impl CalibrationTile {
     #[cfg(test)]
     pub(crate) fn fit_cursor(&self) -> Option<usize> {
         self.fit_view().map(|v| v.cursor)
+    }
+
+    /// Whether the pane is the focused side (`tab`), `None` with no view.
+    #[cfg(test)]
+    pub(crate) fn fit_focus_pane(&self) -> Option<bool> {
+        self.fit_view().map(|v| v.focus == FitFocus::Pane)
     }
 
     #[cfg(test)]

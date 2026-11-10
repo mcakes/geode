@@ -122,8 +122,11 @@ rows, edits, draft and fit model under `core/`.
   view (`View`, `FitView`: open, close and the `]`/`[` cycle, the
   parameter cursor and draft keys, the typed value's field, the
   `Evaluate` submission under `evaluate_tag` and its answer into the
-  draft curve, the cached chart model and the pane rows, the parked
-  drafts and their session tables); `keys.rs` the cursor moves, the `g N` jumps, the
+  draft curve, the cached chart model and legend, the parked drafts and
+  their session tables); `fitpaint.rs` the fit view's body (the chart
+  element with its legend, the parameter pane with its prepared row
+  names and value chips, the one-side-or-both rule by measured width,
+  the series hue palette); `keys.rs` the cursor moves, the `g N` jumps, the
   filter field's lifecycle, the scroll that keeps the cursor's card in
   view and the viewport measurement; `verbs.rs` the run, publish and
   delete verbs, the `ConfirmHost` (the y/n bar's payload
@@ -134,11 +137,12 @@ rows, edits, draft and fit model under `core/`.
   lists, the kind list and the name field) and their popup; `menu.rs` the
   action menu's lifecycle and `MenuHost`; `pointer.rs` the pointer routes
   (a card's presses, the wheel, the port drag with its `PortDrag` payload
-  and eligibility, the notice press), each going through its key's own
-  function; `paint.rs` the body (the edge canvas, the captions, the cards
-  with their ports and drop targets, the picker under the cursor's card,
-  a right-press menu at the pointer) and the footer (the model's line or
-  the filter field, the hint row for whatever holds the keys).
+  and eligibility, the notice press, the fit view's row and chip
+  presses), each going through its key's own function; `paint.rs` the
+  graph body (the edge canvas, the captions, the cards with their ports
+  and drop targets, the picker under the cursor's card, a right-press
+  menu at the pointer) and the footer (the model's line, the fit view's
+  line or a field, the hint row for whatever holds the keys).
   `tile/tests/harness.rs` hosts the tile as the
   shell does: built by the factory, keys resolved through the app's keymap
   with the module's fragment spliced in (bare keys against the tile's
@@ -195,13 +199,43 @@ at each column's x. The body's size is measured in the canvas's prepaint
 and, when it changed, handed to the tile after the draw, which rebuilds
 the model once at the real viewport; nothing is laid out per frame.
 
+The fit view's body (`calibration-fit-{tile}`, while the view is open): a
+row with the stage's chart and the parameter pane. The chart
+(`calibration-fit-{tile}-{stage}`) is an `XyElement` over the cached
+model at its full x range, one element per tile so its path caches live
+across stages, taking no gesture of its own beyond the element's hover
+tooltip; the legend sits in its top-right corner (clear of the left
+axis's labels), each visible slot's label beside a swatch in its color,
+then `no prod curve` muted when there is none. The series color is the
+hue palette's for the stage's position among the pipeline's fit stages
+(`HuePalette`, as the vol slice colors its expiries: the first fit the
+theme's first chart hue, each next one a golden angle on), the draft
+curve the ring, the production curve and the residuals muted. The pane
+(`calibration-fit-pane-{tile}`, `PANE_W_REM` = 18 rem wide, a hairline at
+its left) holds a row per parameter (`calibration-param-{tile}-{tenor}`:
+the tenor in mono, the filter's value muted beside it where the draft
+moved it, and the value as a chip, `calibration-param-chip-{tile}-{tenor}`,
+the dialog's steppable value chip, inert until the stage has a filter to
+draft from), a hairline, then the stats muted and read-only; the cursor's
+row takes `list_active`. The body's width is measured in a canvas's
+prepaint as the graph's is: at `FIT_MIN_W_REM` (44 rem) or more both
+sides show and a ring marks the focused one (the chart's frame, or the
+pane's left edge); below it only the focused side shows and `tab` swaps
+them. The rows and their element names are prepared when the fit version
+moves, the palette when the theme's chart colors change; nothing is
+formatted per frame.
+
 The footer: the model's line (`waiting for a, b`, else `{cursor} ·
 {status}`) at the left, or the filter field while `/` has it up; at the
 right a hint row (`h j k l` move, `/` filter, `r` run, `shift+r` run all,
 `p` publish, `c` connect, `x` disconnect, `a` add, `d` delete, `.`
 menu; `enter` keep and `escape` revert while the field is up), each chord resolved
 against the live keymap on a `Chords` change and omitted while its verb
-is unbound. In a narrow tile the hints give way first: the text keeps its
+is unbound. In the fit view the line is `{stage} · {series} · {n} knots`
+(or the typed value's field) and the hints are the view's (`j k` params,
+`h l` step, `i` type, `u` undo, `shift+r` revert, `p` publish, `s` seed,
+`v` residuals, `] [` stage, `escape` graph; `enter` set and `escape`
+cancel while the field is up). In a narrow tile the hints give way first: the text keeps its
 content up to `FOOTER_TEXT_SHARE` (70%) of the footer and the hint row,
 holding the rest, clips at its right edge; past that share the text
 truncates.
@@ -210,11 +244,12 @@ truncates.
 
 Every action but `calibration::fit_open` is bound in the fragment; the
 palette names that one, and `enter` on a fit stage (as the `⋯` menu's
-`Open stage` and a card's double press, which ask for the same action)
-reaches the fit view through the shell's `config::calibration`, which the
-focused tile is offered first and takes when the graph's cursor is on a
-`kalman_fit` of the live pipeline. The graph's tables are below; the fit
-view's are under [Fit view keys](#fit-view-keys).
+`Open stage`, which asks for the same action) reaches the fit view
+through the shell's `config::calibration`, which the focused tile is
+offered first and takes when the graph's cursor is on a `kalman_fit` of
+the live pipeline; a double press on a fit card opens the view there and
+then, where that route ends. The graph's tables are below; the fit view's
+are under [Fit view keys](#fit-view-keys).
 
 | Key | Action |
 |---|---|
@@ -315,7 +350,7 @@ and drops its draft.
 | `p` | `calibration::publish`, as on the graph |
 | `s` | `seed`: seed the filter |
 | `v` | `residuals`: toggle the residual pane |
-| `tab` | `fit_pane`: switch between the chart and the pane |
+| `tab` | `fit_pane`: the focused side, chart or pane. In a body narrower than `FIT_MIN_W_REM` (44 rem) only that side shows; at or above it both show and the ring marks it |
 | `.` | `calibration::menu`, as on the graph |
 
 Under `view == fit && mode == insert` (a typed value: `i` opens a field
@@ -343,7 +378,11 @@ fullscreen) and does nothing here.
 | Pointer | Key | What happens |
 |---|---|---|
 | Left press on a card | `h j k l` | The cursor (`set_cursor`) |
-| Double press on a card | `enter` | The cursor, then the shell is asked for `config::calibration` through the frame (`FrameRef::request_action`), the route a bound `enter` takes; the shell runs it for the focused tile, which the press focused |
+| Double press on a card | `enter` | The cursor, then: on a `kalman_fit` of the live pipeline the fit view opens (`open_fit`, where a bound `enter` ends); on any other stage the shell is asked for `config::calibration` through the frame (`FrameRef::request_action`), the route a bound `enter` takes, and runs it for the focused tile, which the press focused |
+| Left press on a fit view parameter row | `j k` | The cursor (`set_param_cursor`); the press propagates as a card's does |
+| Double press on a parameter row | `i` | The cursor, then the typed value's field (`open_typing`) |
+| Press on a parameter row's value chip | `l`; shift `h` | The cursor on the row, then its parameter steps one basis point up, or down with shift (`fit_step`, the chip stepping by one as the dialog's does; ten is the keyboard's); the press stops at the chip. Inert until the stage has a filter: the press then falls to the row |
+| Right press anywhere in the fit view | `.` | The action menu hung from the pointer, as on the graph's body. The chart takes no other gesture: no zoom, no drag, only the element's hover tooltip |
 | Right press on a card | `.` | The cursor, then the action menu hung by its top-left corner from the pointer in the body rather than from the header; the press stops at the card. A right press on the body off every card opens the menu for the cursor as it stands. `escape`, `.`, a pick or a press outside close it as they close the keyboard's |
 | Wheel over the body | — | The tile's own scroll offset moves against the pixel delta (`ScrollDelta::pixel_delta` at the window's line height, so a line-wise mouse wheel and a trackpad agree) and clamps to `content - viewport` on each axis, never below zero. A horizontal delta scrolls x; so does a vertical one with shift held |
 | Drag a card's port onto a card | `c` + `enter` | The port on the dragged card's right edge carries `PortDrag { tile, stage }`; when the drag passes gpui's threshold the tile computes once the cards it may land on (`core::edits::drop_targets`: every stage `can_feed` says yes to, `can_feed` being the connect picker's `connect_candidates` asked one name at a time) over the painted pipeline, and every card's `can_drop` reads that set through a handle, so no frame of the drag builds anything; a drag from another tile is never eligible. Over an eligible card the dashed preview edge paints as the picker's does; the drop target is the consumer and the dragged stage the input, and the drop asks `can_feed` again and calls the same validated `connect`, so a drop the reader would refuse shows the reader's danger notice and queues nothing. A connect that went out lands the cursor on the consumer, where `c` + `enter` leaves it, so `x`, `d` and `enter` act on the stage the edit landed on. An ineligible card never takes the drop: nothing previews, nothing is queued and nothing is said, since the drop was never offered. A drag passing the threshold closes the picker and the menu; the preview and the targets leave with the drag: a drop anywhere, a release off the tile, or `escape`, which ends a live drag through `calibration::cancel` (gpui alone would end it only on a release) and is spent on it |

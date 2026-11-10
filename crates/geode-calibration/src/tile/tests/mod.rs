@@ -5,6 +5,7 @@
 mod data;
 mod edits;
 mod fit;
+mod fitpaint;
 mod harness;
 mod keys;
 mod pointer;

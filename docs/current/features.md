@@ -4390,9 +4390,11 @@ pipeline's stages after `run` and the document's pipelines after
 
 **Pointer.** Every pointer action is a key's twin and goes through the
 key's own function, so the two cannot disagree. A left press on a card is
-the cursor; a double press is `enter` (the shell is asked for
-`config::calibration` through the frame and runs it for the focused tile,
-which the press focused); a right press on a card is the cursor then `.`,
+the cursor; a double press is `enter` (over a `kalman_fit` of the live
+pipeline the fit view opens there and then; over any other stage the
+shell is asked for `config::calibration` through the frame and runs it
+for the focused tile, which the press focused); a right press on a card
+is the cursor then `.`,
 the menu hung from the pointer rather than the header (on the empty body,
 `.` for the cursor as it stands); a press on a menu or list row picks it, a
 press outside closes the popup, and a press anywhere answers an armed

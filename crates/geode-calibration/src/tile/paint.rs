@@ -40,6 +40,7 @@ use geode_shell::shell::{kbd, scale};
 use geode_shell::tips::{self, Chords, chord_for_preferring};
 
 use super::CalibrationTile;
+use super::fit::View;
 use super::keys::Viewport;
 use super::pointer::PortDrag;
 use crate::core::model::{EdgeModel, EdgeTone, GraphModel, Tone};
@@ -64,11 +65,15 @@ const PORT_DOT: f32 = 5.0;
 /// hint row has the rest and clips first in a narrow tile.
 const FOOTER_TEXT_SHARE: f32 = 0.7;
 
+/// A footer hint table: each entry the `(action id, shipped key)` pairs
+/// painted as one chord group, then the word beside them.
+type HintTable = &'static [(&'static [(&'static str, &'static str)], &'static str)];
+
 /// The footer hints, each verb's chords then its word, in the fixed order
 /// the row reads: what the graph does first, the verbs after. A verb the
 /// keymap does not bind (one not yet carried by a binding) paints no hint,
 /// so the row fills in as bindings register.
-const NORMAL_HINTS: &[(&[(&str, &str)], &str)] = &[
+const NORMAL_HINTS: HintTable = &[
     (
         &[
             ("calibration::cursor_left", "h"),
@@ -90,14 +95,14 @@ const NORMAL_HINTS: &[(&[(&str, &str)], &str)] = &[
 ];
 
 /// The hints while the filter field is up.
-const INSERT_HINTS: &[(&[(&str, &str)], &str)] = &[
+const INSERT_HINTS: HintTable = &[
     (&[("calibration::commit", "enter")], "keep"),
     (&[("calibration::cancel", "escape")], "revert"),
 ];
 
 /// The hints while a picker list is up: the shared steps are the shell's
 /// (`tilelist`), named by their motion ids.
-const LIST_HINTS: &[(&[(&str, &str)], &str)] = &[
+const LIST_HINTS: HintTable = &[
     (
         &[
             (geode_tile::motion::MENU_DOWN, "j"),
@@ -110,8 +115,47 @@ const LIST_HINTS: &[(&[(&str, &str)], &str)] = &[
 ];
 
 /// The hints while the add picker's name field is up.
-const NAME_HINTS: &[(&[(&str, &str)], &str)] = &[
+const NAME_HINTS: HintTable = &[
     (&[("calibration::commit", "enter")], "add"),
+    (&[("calibration::cancel", "escape")], "cancel"),
+];
+
+/// The fit view's hints: the parameter keys first, the draft's, the
+/// verbs, then the way between stages and back to the graph.
+const FIT_HINTS: HintTable = &[
+    (
+        &[
+            ("calibration::param_down", "j"),
+            ("calibration::param_up", "k"),
+        ],
+        "params",
+    ),
+    (
+        &[
+            ("calibration::param_step_down", "h"),
+            ("calibration::param_step_up", "l"),
+        ],
+        "step",
+    ),
+    (&[("calibration::param_type", "i")], "type"),
+    (&[("calibration::draft_undo", "u")], "undo"),
+    (&[("calibration::draft_revert", "shift+r")], "revert"),
+    (&[("calibration::publish", "p")], "publish"),
+    (&[("calibration::seed", "s")], "seed"),
+    (&[("calibration::residuals", "v")], "residuals"),
+    (
+        &[
+            ("calibration::fit_next", "]"),
+            ("calibration::fit_prev", "["),
+        ],
+        "stage",
+    ),
+    (&[("calibration::fit_close", "escape")], "graph"),
+];
+
+/// The hints while the fit view's typed value is up.
+const FIT_INSERT_HINTS: HintTable = &[
+    (&[("calibration::commit", "enter")], "set"),
     (&[("calibration::cancel", "escape")], "cancel"),
 ];
 
@@ -126,6 +170,8 @@ pub(super) struct Hints {
     pub(super) insert: Vec<FooterHint>,
     pub(super) list: Vec<FooterHint>,
     pub(super) name: Vec<FooterHint>,
+    pub(super) fit: Vec<FooterHint>,
+    pub(super) fit_insert: Vec<FooterHint>,
 }
 
 impl Hints {
@@ -135,7 +181,7 @@ impl Hints {
             .try_global::<Chords>()
             .map(|c| c.0.as_slice())
             .unwrap_or(&empty);
-        let row = |table: &'static [(&'static [(&'static str, &'static str)], &'static str)]| -> Vec<FooterHint> {
+        let row = |table: HintTable| -> Vec<FooterHint> {
             table
                 .iter()
                 .filter_map(|(actions, word)| {
@@ -156,6 +202,8 @@ impl Hints {
             insert: row(INSERT_HINTS),
             list: row(LIST_HINTS),
             name: row(NAME_HINTS),
+            fit: row(FIT_HINTS),
+            fit_insert: row(FIT_INSERT_HINTS),
         }
     }
 }
@@ -475,23 +523,27 @@ impl CalibrationTile {
 
     /// The footer: the filter field while it is up, else the model's
     /// line; the hint row at the right either way, for whatever holds the
-    /// keys (the filter, a picker list, the name field, else the graph).
-    /// In a narrow tile the hints give way first: the text keeps its
-    /// content up to `FOOTER_TEXT_SHARE` of the footer and the hint row,
-    /// taking the rest, clips at its right; past that share the text
-    /// truncates. The filter field (or the fit view's typed value) keeps
-    /// the flexible slot instead, since a field must have room to type
-    /// in. In the fit view the text is the view's `{stage} · {series} ·
-    /// {n} knots`.
+    /// keys (the filter, the fit view's typed value, a picker list, the
+    /// name field, else the view showing). In a narrow tile the hints
+    /// give way first: the text keeps its content up to
+    /// `FOOTER_TEXT_SHARE` of the footer and the hint row, taking the
+    /// rest, clips at its right; past that share the text truncates. The
+    /// filter field (or the fit view's typed value) keeps the flexible
+    /// slot instead, since a field must have room to type in. In the fit
+    /// view the text is the view's `{stage} · {series} · {n} knots`.
     pub(super) fn render_footer(&self, model: Option<&GraphModel>, theme: &Theme) -> Div {
         let id = self.id.0;
         let muted = theme.muted_foreground;
-        let hints = if self.filter_field.is_some() || self.fit_typing_up() {
+        let hints = if self.fit_typing_up() {
+            &self.hints.fit_insert
+        } else if self.filter_field.is_some() {
             &self.hints.insert
         } else if self.picker_field_up() {
             &self.hints.name
         } else if self.picker_list_up() {
             &self.hints.list
+        } else if matches!(self.view, View::Fit(_)) {
+            &self.hints.fit
         } else {
             &self.hints.normal
         };
@@ -631,8 +683,8 @@ fn render_card(
         .on_mouse_down(MouseButton::Left, {
             let tile = tile.clone();
             let stage = ids.stage.clone();
-            move |event: &MouseDownEvent, _, cx| {
-                tile.update(cx, |t, cx| t.card_pressed(&stage, event, cx));
+            move |event: &MouseDownEvent, window, cx| {
+                tile.update(cx, |t, cx| t.card_pressed(&stage, event, window, cx));
             }
         })
         .on_mouse_down(MouseButton::Right, {
@@ -774,5 +826,70 @@ mod tests {
         assert_eq!(c.c1.0, c.c2.0);
         assert!(dashed(EdgeTone::Gate) && dashed(EdgeTone::Preview));
         assert!(!dashed(EdgeTone::Into) && !dashed(EdgeTone::OutOf) && !dashed(EdgeTone::Quiet));
+    }
+
+    /// Every action a footer hint names, in every table, is registered:
+    /// the module's own through the factory, the shared list steps through
+    /// the shell's builtins. A hint naming an unregistered id would paint
+    /// no chip and never say why.
+    #[test]
+    fn the_fit_footer_hints_name_registered_actions() {
+        use geode_shell::actions::{ActionId, ActionRegistry};
+        use geode_shell::module::ModuleFactory as _;
+
+        let mut registry = ActionRegistry::default();
+        geode_shell::defaults::register_builtin_actions(&mut registry);
+        let (data, _rx) = geode_data::DataHandle::for_tests();
+        crate::content::CalibrationFactory::new(data).register_actions(&mut registry);
+        let tables: [(&str, HintTable); 6] = [
+            ("normal", NORMAL_HINTS),
+            ("insert", INSERT_HINTS),
+            ("list", LIST_HINTS),
+            ("name", NAME_HINTS),
+            ("fit", FIT_HINTS),
+            ("fit insert", FIT_INSERT_HINTS),
+        ];
+        for (table, hints) in tables {
+            for (actions, word) in hints {
+                assert!(!actions.is_empty(), "{table}: {word} names no action");
+                for (action, shipped) in *actions {
+                    assert!(
+                        registry.contains(&ActionId((*action).to_string())),
+                        "{table}: {word} names unregistered {action}"
+                    );
+                    assert!(
+                        parse_binding(shipped, Modifiers::NONE).is_ok(),
+                        "{table}: {word} ships an unparsable key {shipped}"
+                    );
+                }
+            }
+        }
+        // The fit view's row reads in the brief's order.
+        let words: Vec<&str> = FIT_HINTS.iter().map(|(_, w)| *w).collect();
+        assert_eq!(
+            words,
+            [
+                "params",
+                "step",
+                "type",
+                "undo",
+                "revert",
+                "publish",
+                "seed",
+                "residuals",
+                "stage",
+                "graph"
+            ]
+        );
+        let keys: Vec<&str> = FIT_HINTS
+            .iter()
+            .flat_map(|(a, _)| a.iter().map(|(_, k)| *k))
+            .collect();
+        assert_eq!(
+            keys,
+            [
+                "j", "k", "h", "l", "i", "u", "shift+r", "p", "s", "v", "]", "[", "escape"
+            ]
+        );
     }
 }

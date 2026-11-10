@@ -1,9 +1,13 @@
 //! The pointer routes, each the twin of a key and going through the key's
 //! own function, so neither can disagree with the other. A left press on a
 //! card is the cursor (`set_cursor`, as `h j k l` end); a second press in
-//! gpui's click count is `enter`: the shell is asked for
-//! `config::calibration` through the frame, the route a bound `enter`
-//! takes, and runs it for the focused tile. A right press on a card is the
+//! gpui's click count is `enter`: over a `kalman_fit` the fit view opens
+//! (`open_fit`, where a bound `enter` ends), over any other stage the
+//! shell is asked for `config::calibration` through the frame, the route
+//! a bound `enter` takes, and runs it for the focused tile. In the fit
+//! view a press on a parameter row is the cursor (`set_param_cursor`), a
+//! second press `i` (`open_typing`), and a press on a row's value chip
+//! `l`, or `h` with shift (`fit_step`). A right press on a card is the
 //! cursor then `.`, the menu hung from the pointer rather than the header;
 //! on the empty body, `.` for the cursor as it stands. The wheel moves the
 //! tile's own scroll offset, clamped to the content on both axes. A port
@@ -69,21 +73,64 @@ impl Render for PortDrag {
 
 impl CalibrationTile {
     /// A left press on `stage`'s card. A modified press is the shell's.
-    /// One press is the cursor; a second (`click_count` 2) is `enter`.
+    /// One press is the cursor; a second (`click_count` 2) is `enter`:
+    /// over a `kalman_fit` of the live pipeline the fit view opens here,
+    /// where the shell's `config::calibration` would end anyway, one hop
+    /// fewer; over any other stage the shell is asked for it.
     pub(super) fn card_pressed(
         &mut self,
         stage: &str,
         event: &MouseDownEvent,
+        window: &mut Window,
         cx: &mut Context<Self>,
     ) {
         if event.button != MouseButton::Left || event.modifiers.modified() {
             return;
         }
         self.set_cursor(Some(stage.to_string()), cx);
-        if event.click_count == 2 {
+        if event.click_count != 2 {
+            return;
+        }
+        if self.cursor_opens_fit() {
+            if let Err(reason) = self.open_fit(stage, window, cx) {
+                self.refuse(reason, cx);
+            }
+        } else {
             self.frame
                 .request_action(ActionId(OPEN_STAGE.to_string()), cx);
         }
+    }
+
+    /// A left press on the fit view's parameter row `index`. A modified
+    /// press is the shell's. One press is the cursor, as `j`/`k` end; a
+    /// second (`click_count` 2) is `i`.
+    pub(super) fn param_row_pressed(
+        &mut self,
+        index: usize,
+        event: &MouseDownEvent,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if event.button != MouseButton::Left || event.modifiers.modified() {
+            return;
+        }
+        self.set_param_cursor(index, cx);
+        if event.click_count == 2 {
+            self.open_typing(window, cx);
+        }
+    }
+
+    /// A press on parameter row `index`'s value chip: the cursor lands on
+    /// the row and its parameter steps one basis point, up (`l`) or, with
+    /// shift, down (`h`), through the key's own step.
+    pub(super) fn param_chip_stepped(
+        &mut self,
+        index: usize,
+        forward: bool,
+        cx: &mut Context<Self>,
+    ) {
+        self.set_param_cursor(index, cx);
+        self.fit_step(if forward { 1 } else { -1 }, cx);
     }
 
     /// A right press on `stage`'s card: the cursor, then the menu hung

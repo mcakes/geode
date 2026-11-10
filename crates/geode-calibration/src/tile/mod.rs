@@ -56,6 +56,7 @@ use verbs::{Pending, Publishing, Uploading, Uploads};
 
 mod data;
 mod fit;
+mod fitpaint;
 mod keys;
 mod menu;
 mod paint;
@@ -232,6 +233,8 @@ pub struct CalibrationTile {
     /// the cached chart model is rebuilt on the next render after it did.
     fit_version: u64,
     fit_cache: Option<FitCache>,
+    /// The series hue palette, rebuilt when the theme's chart colors change.
+    fit_palette: Option<fitpaint::FitPalette>,
     /// The session's drafts and open view, each bound to the underlying it
     /// was saved under, parked until the tile's underlying and the live
     /// pipeline are known: a draft is kept only on a tile showing that
@@ -371,6 +374,7 @@ impl CalibrationTile {
             evaluate_tag: None,
             fit_version: 0,
             fit_cache: None,
+            fit_palette: None,
             restored_drafts: restored.map(fit::read_session_drafts).unwrap_or_default(),
             restored_fit: restored.and_then(fit::read_session_fit),
             #[cfg(test)]
@@ -1007,17 +1011,10 @@ impl Render for CalibrationTile {
             .confirm
             .as_ref()
             .map(|c| confirm::bar(c, &tile, move || format!("calibration-confirm-{id}"), theme));
-        let body = if let View::Fit(_) = &self.view {
-            let colors = fit::FitColors {
-                color: theme.foreground,
-                ring: theme.ring,
-                muted,
-            };
-            self.render_fit_body(colors)
-        } else if let Some(model) = &self.model {
-            self.render_graph(&tile, model, theme, window, cx)
-        } else {
-            v_flex()
+        let body = match (&self.view, &self.model) {
+            (View::Fit(_), _) => self.render_fit(&tile, theme, window, cx),
+            (View::Graph, Some(model)) => self.render_graph(&tile, model, theme, window, cx),
+            (View::Graph, None) => v_flex()
                 .flex_1()
                 .min_h_0()
                 .items_center()
@@ -1027,7 +1024,7 @@ impl Render for CalibrationTile {
                     div()
                         .debug_selector(move || format!("calibration-empty-{id}"))
                         .child(NO_PIPELINE),
-                )
+                ),
         };
         let footer = self.render_footer(self.model.as_deref(), theme);
         let root = v_flex()
