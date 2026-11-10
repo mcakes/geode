@@ -44327,6 +44327,28 @@ run_mutation "calibration data: an empty document answer leaves the source waiti
   geode-calibration \
   an_empty_document_answer_leaves_its_source_waiting
 
+# ---- Calibration tile: fit view ----
+
+# `h`/`l` move a rate parameter by one basis point per step; a step that
+# moves nothing still pushes an undo entry and submits an evaluation of
+# the unchanged parameters, so the draft never leaves the filter.
+run_mutation "calibration fit: a step moves one basis point" \
+  crates/geode-calibration/src/core/fit.rs \
+  '        self.params[i] += steps as f64 * STEP_BP;' \
+  '        self.params[i] += steps as f64 * 0.0;' \
+  geode-calibration \
+  a_draft_steps_by_one_bp_and_ten_and_undoes_in_order
+
+# A residual is the point less the filter read at its tenor; the raw mid
+# paints the points again in the lower pane, and a point past the curve's
+# end shows a value where there is no curve to compare against.
+run_mutation "calibration fit: residuals subtract the filter" \
+  crates/geode-calibration/src/core/fitmodel.rs \
+  '        .map(|(t, mid)| mid - interpolate(&filter.tenors, &filter.values, *t))' \
+  '        .map(|(_t, mid)| *mid)' \
+  geode-calibration \
+  residuals_are_point_minus_filter_at_each_tenor
+
 if [[ -n "$changed_ref" ]]; then
   echo "skipped $skipped entries whose files are unchanged since $changed_ref"
 fi
