@@ -67,6 +67,29 @@ model, menu rows and edits under `core/`.
   `would_read` (the reader's verdict on a batch before it is written: the
   first diagnostic naming the pipeline or one of its stages when the
   pipeline would be dropped).
+  `fit.rs` is the fit view's editable `Draft` of a `kalman_fit` stage's
+  parameters: `from_filter`, `step` (by `STEP_BP`, one basis point),
+  `set`, `undo` (at most `UNDO_DEPTH` deep, not saved), `differs_from`,
+  and `to_table`/`from_table` (`{ stage, params }`, the session shape;
+  refused whole when the stage is not a string or a param not a float);
+  `parse_value` reads `1.25%`, `125bp` and a plain ratio, `format_rate`
+  writes `1.25%`, `fit_stages` lists the pipeline's fit stages in
+  document order and `next_fit` steps between them, wrapping.
+  `fitmodel.rs` builds the fit view's `XyModel` from a `FitInput` (the
+  tile passes the three theme colors; core stays theme-free): slot 1 the
+  stage's series points, 2 the filter's curve, 3 the draft's (dashed), 4
+  the production curve read off the `rate_curve` document's `tenor` axis
+  and `value` column, 5 the residuals on the lower pane, `visible` with
+  the toggle and `split` `SPLIT` or `1.0` with it; a slot whose data is
+  absent is left out and `legend` names a missing production curve.
+  `residuals` reads the filter linearly at each point's tenor (`NaN`
+  past the curve's ends: a gap, not an extrapolation). `rows` is the
+  pane: a `ParamRow` per knot named `{tenor:.2}` as the engine names
+  the params, showing the draft's value else the filter's with the
+  filter's beside it where the draft moved, a separator, then `rmse`,
+  `max residual @ tenor`, `innovation` (basis points to one decimal) and
+  `last run` (`HH:MM:SS` through `Clock`), all `—` before a fit;
+  `cursor_targets` are the parameter rows.
 - `commands.rs`: the `:` line's vocabulary as data: `run [stage]`,
   `publish`, `pipeline <name>`, `layout`, with the usage line each
   refuses with, and `completions` (the verbs; stage names after `run`,

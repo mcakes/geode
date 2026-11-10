@@ -1,11 +1,15 @@
 //! The tile's pure core, GPUI-free: [`layout`] places a pipeline's stages
 //! as a layered DAG in design pixels, and [`model`] turns the pipeline,
 //! its results and the tile's cursor and filter into the prepared render
-//! model paint reads without formatting, [`menu`] the `.` menu's rows and
-//! [`edits`] the graph edits as whole-object configuration edits. All run
-//! once per change, never per frame.
+//! model paint reads without formatting, [`menu`] the `.` menu's rows,
+//! [`edits`] the graph edits as whole-object configuration edits, [`fit`]
+//! the fit view's editable draft of a stage's parameters and [`fitmodel`]
+//! the fit view's chart model and pane rows. All run once per change,
+//! never per frame.
 
 pub mod edits;
+pub mod fit;
+pub mod fitmodel;
 pub mod layout;
 pub mod menu;
 pub mod model;
