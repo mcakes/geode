@@ -44243,6 +44243,17 @@ run_mutation "calibration seed: a stale downstream forgets the seed" \
   geode-calibration \
   a_seed_whose_downstream_went_stale_is_forgotten_too
 
+# A source already older than `stale_after` when it arrives is stale by
+# the clock alone: its deadline has passed, so the timer arms nothing for
+# it and only the comparison can say so. A comparison that never says
+# stale leaves that card fresh until the wall clock is asked again.
+run_mutation "calibration stale: an old source paints stale" \
+  crates/geode-calibration/src/tile/data.rs \
+  '        (now - at).to_std().is_ok_and(|age| age > after) || self.stale_timer.fired_for(at, after)' \
+  '        (now - at).to_std().is_ok_and(|_| false) || self.stale_timer.fired_for(at, after)' \
+  geode-calibration \
+  a_source_older_than_stale_after_paints_stale_and_a_fresh_publication_clears_it
+
 # ---- Calibration tile: the dialog door ----
 
 # A held, dropped pipeline is painted but is not in the configuration the
