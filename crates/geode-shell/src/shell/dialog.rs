@@ -1343,8 +1343,9 @@ pub type StepHandler = Rc<dyn Fn(bool, &mut Window, &mut App)>;
 ///
 /// An active chip uses `selector` as its element ID for hover/pressed state and stops
 /// propagation before invoking the callback, so the row does not also select. The
-/// caller synchronizes dialog text after its state transition.
-pub(crate) fn value_chip(
+/// caller synchronizes dialog text after its state transition. Public through
+/// `shell::control::value_chip`, the door a module paints it by.
+pub fn value_chip(
     text: String,
     selector: String,
     fg: Hsla,

@@ -8,9 +8,34 @@ use super::volviews_dialog::dialog_test_shell_over_a_tile;
 use super::*;
 use crate::defaults::AddPlacement;
 use crate::module::ConfigObject;
-use crate::module::recording::RecordingFactory;
+use crate::module::recording::{Recorded, RecordingFactory};
 use crate::shell::objectdialog::{Domain, Stage};
 use geode_core::calibration::{BUILTIN_CALIBRATION, CALIBRATION_DOC};
+
+/// `config::calibration` is offered to the focused tile before the shell
+/// opens anything: a tile that takes it (the calibration tile over a stage
+/// with a view of its own opens that instead of the dialog) sees the
+/// dispatch, and no dialog opens over it.
+#[gpui::test]
+fn config_calibration_is_offered_to_the_focused_tile_first(cx: &mut gpui::TestAppContext) {
+    let mut rec = recorder_showing(stage("repo_fit"));
+    rec.claims = &["config::calibration"];
+    let log = rec.log.clone();
+    let (shell, cx) =
+        dialog_test_shell_over_a_tile(cx, calibration_services(rec), "config::calibration");
+    assert!(
+        shell.read_with(&cx, |s, _| s.object_dialog.is_none()),
+        "the tile took the action, so the shell opened nothing"
+    );
+    assert!(
+        log.borrow().iter().any(|r| matches!(
+            r,
+            Recorded::Dispatch(_, action, None) if action.0 == "config::calibration"
+        )),
+        "the tile saw the action: {:?}",
+        log.borrow()
+    );
+}
 
 /// The demo schema: the datasets the builtin pipeline's sources read and
 /// its publish stage writes are document datasets here.

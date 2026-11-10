@@ -31,6 +31,13 @@ use gpui_component::Theme;
 
 use super::colours::{over, to_hsla, to_rgb};
 
+/// The value chip the settings and object dialogs step with a click
+/// (forward) or a Shift-click (back), and the shape of what a step runs:
+/// the one door a module takes to paint the same chip over a value of its
+/// own, so a second chip with its own click rules never appears. The
+/// dialogs keep calling it where it lives.
+pub use super::dialog::{StepHandler, value_chip};
+
 /// Minimum luminance ratio between a state's fill and the control at
 /// rest. Theme tokens below this ratio receive a lightness adjustment so
 /// hover and pressed states remain visible.

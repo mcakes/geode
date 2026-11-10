@@ -1277,6 +1277,12 @@ pub mod recording {
         /// What every occupant this factory creates answers from
         /// `config_object`; shared and mutable like `tile_columns`.
         pub config_object: Rc<RefCell<Option<ConfigObject>>>,
+        /// Action ids `dispatch` answers `true` to beyond this kind's own
+        /// verbs: the stand-in for a tile that takes one of the shell's
+        /// actions offered to it first (the calibration tile opening its
+        /// own view on `config::calibration`). Empty by default, so every
+        /// other fixture leaves the shell's actions to the shell.
+        pub claims: &'static [&'static str],
         /// When set, `launched` opens the insert-mode input exactly as
         /// `<kind>::edit` does — the stand-in for a panel that opens its own
         /// picker when launched, so a shell test can prove the input still
@@ -1378,6 +1384,7 @@ pub mod recording {
                 title: None,
                 tile_columns: Rc::new(RefCell::new(None)),
                 config_object: Rc::new(RefCell::new(None)),
+                claims: &[],
                 edit_on_launch: false,
                 grid: false,
                 find_table: false,
@@ -1489,6 +1496,8 @@ pub mod recording {
         tile_columns: Rc<RefCell<Option<TileColumns>>>,
         /// Shared with [`RecordingFactory::config_object`].
         config_object: Rc<RefCell<Option<ConfigObject>>>,
+        /// Shared with [`RecordingFactory::claims`].
+        claims: &'static [&'static str],
         /// Shared with [`RecordingFactory::edit_on_launch`]; see it for what
         /// `launched` does with it.
         edit_on_launch: bool,
@@ -1590,7 +1599,7 @@ pub mod recording {
                 }
                 _ => {}
             }
-            action.0.starts_with("rec::")
+            action.0.starts_with("rec::") || self.claims.contains(&action.0.as_str())
         }
         fn command(&self, line: &str, _: &mut Window, _: &mut App) -> Result<(), String> {
             self.log
@@ -1974,6 +1983,7 @@ pub mod recording {
                     press_context: self.press_context.clone(),
                     tile_columns: self.tile_columns.clone(),
                     config_object: self.config_object.clone(),
+                    claims: self.claims,
                     edit_on_launch: self.edit_on_launch,
                     grid: self.grid,
                     find_table: self.find_table,

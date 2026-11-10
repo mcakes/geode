@@ -172,7 +172,11 @@ change most often hits:
   the scope field.
 - Colors go through the doors: `chip_paint` for semantic chips on the main
   background, `chip_paint_on` on chrome and popovers, `row_paint` for list
-  rows, and `control::paint` for hover and pressed states. Chip and control
+  rows, and `control::paint` for hover and pressed states.
+  `control::value_chip`, with its `StepHandler`, is the value chip the
+  settings and object dialogs step with a click (forward) or a Shift-click
+  (back), public so a module paints the same chip over a value of its own
+  rather than a second one. Chip and control
   text clears 4.5:1 against its actual fill; active chip fills retain their
   separate 3:1 floor against the title bar. Each has a sweep over every
   bundled theme with no exception list. A link group's chip goes through

@@ -2106,7 +2106,12 @@ the action acts on the focused tile, so a request from any other tile would
 act on the wrong one, and is dropped with a `geode::shell` debug line. The
 Calibration tile's `⋯` menu `Open stage` row uses it to run
 `config::calibration`, whose binding `enter` resolves in the shell before the
-tile sees the key. The tile's `a` relies on the drain order as well: it holds
+tile sees the key. The shell's `config::calibration` arm offers the action to
+the focused tile's `dispatch` before it opens anything: a tile answering
+`true` has opened a view of its own for the cursor's stage (the Calibration
+tile's fit view for a `kalman_fit`), which the shell cannot tell from a stage
+the dialog edits, so the tile has to be asked; one answering `false` gets the
+dialog exactly as before. The tile's `a` relies on the drain order as well: it holds
 the seeded new stage as `pending_add`, requests `config::calibration`, and
 clears the seed on its own next frame notification, which is sound only
 because the shell's frame observer is registered before any tile's

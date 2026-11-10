@@ -1099,6 +1099,66 @@ fn a_settings_row_click_keeps_focus_where_the_mode_says(cx: &mut gpui::TestAppCo
     );
 }
 
+/// The value chip is a public door (`control::value_chip`, with its
+/// `StepHandler`): a module paints one over a value of its own and gets
+/// the dialogs' behaviour, a click stepping forward and a Shift-click
+/// back, with no dialog state behind it.
+#[gpui::test]
+fn the_value_chip_door_is_public_and_steps_on_click(cx: &mut gpui::TestAppContext) {
+    use crate::shell::control::{self, Rest, StepHandler};
+    use gpui_component::ActiveTheme as _;
+    use std::cell::RefCell;
+    use std::rc::Rc;
+
+    /// Paints one chip over a recorded log of the directions it was
+    /// stepped in.
+    struct Host(Rc<RefCell<Vec<bool>>>);
+    impl gpui::Render for Host {
+        fn render(&mut self, _: &mut Window, cx: &mut gpui::Context<Self>) -> impl IntoElement {
+            let theme = cx.theme();
+            let steps = self.0.clone();
+            let on_step: StepHandler =
+                Rc::new(move |forward, _, _| steps.borrow_mut().push(forward));
+            div().size_full().child(control::value_chip(
+                "0.25".to_string(),
+                "chip-door".to_string(),
+                theme.foreground,
+                theme.muted,
+                px(4.0),
+                control::paint(
+                    theme,
+                    Rest::Filled(theme.muted),
+                    theme.background,
+                    theme.foreground,
+                ),
+                Some(on_step),
+            ))
+        }
+    }
+
+    cx.update(gpui_component::init);
+    let steps = Rc::new(RefCell::new(Vec::new()));
+    let (_host, cx) = cx.add_window_view(|_, _| Host(steps.clone()));
+    cx.run_until_parked();
+    let chip = cx.debug_bounds("chip-door").expect("the chip paints");
+    cx.simulate_click(chip.center(), gpui::Modifiers::default());
+    cx.run_until_parked();
+    assert_eq!(*steps.borrow(), vec![true], "a click steps forward");
+    cx.simulate_click(
+        chip.center(),
+        gpui::Modifiers {
+            shift: true,
+            ..Default::default()
+        },
+    );
+    cx.run_until_parked();
+    assert_eq!(
+        *steps.borrow(),
+        vec![true, false],
+        "a shift-click steps back"
+    );
+}
+
 /// Clicking the value chip steps forward; Shift-click steps back. Clicking the row
 /// label only selects.
 #[gpui::test]
