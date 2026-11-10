@@ -44349,6 +44349,47 @@ run_mutation "calibration fit: residuals subtract the filter" \
   geode-calibration \
   residuals_are_point_minus_filter_at_each_tenor
 
+# A held key sends one evaluation per step; only the newest tag's answer
+# paints. Accepting any tag while one is out lets an earlier step's curve
+# land after a later one's request and paint a draft that is not the
+# draft.
+run_mutation "calibration fit: an older evaluate answer is dropped" \
+  crates/geode-calibration/src/tile/fit.rs \
+  '        if outcome.key != self.key() || self.evaluate_tag != Some(outcome.tag) {' \
+  '        if outcome.key != self.key() || self.evaluate_tag.is_none() {' \
+  geode-calibration \
+  a_held_key_drops_older_evaluate_answers
+
+# An evaluation answers the draft, not the filter: its curve is the dashed
+# draft slot alone. Writing it into the results would repaint the stage's
+# card and the filter curve with parameters nobody seeded.
+run_mutation "calibration fit: evaluate never rewrites results" \
+  crates/geode-calibration/src/tile/fit.rs \
+  '        if let Some(v) = self.fit_view_mut() {
+            v.draft_fit = Some(fit);
+        }
+        self.verb_notice = None;
+        self.touch_fit();' \
+  '        if let Some(v) = self.fit_view_mut() {
+            v.draft_fit = Some(fit.clone());
+        }
+        let stage = stage.clone();
+        self.results.insert(
+            stage.clone(),
+            geode_core::calibration::StageResult {
+                name: stage,
+                status: StageStatus::Ok,
+                ran_at: None,
+                elapsed: std::time::Duration::ZERO,
+                summary: String::new(),
+                payload: StagePayload::Fit(fit),
+            },
+        );
+        self.verb_notice = None;
+        self.touch_fit();' \
+  geode-calibration \
+  l_steps_one_bp_submits_evaluate_and_the_answer_paints_the_draft_curve
+
 if [[ -n "$changed_ref" ]]; then
   echo "skipped $skipped entries whose files are unchanged since $changed_ref"
 fi
