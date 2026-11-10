@@ -30,7 +30,7 @@ use gpui::{
     Pixels, ScrollWheelEvent, SharedString, Stateful, WeakEntity, Window, canvas, div, point, px,
     relative,
 };
-use gpui_component::input::Input;
+use gpui_component::input::{Input, InputState};
 use gpui_component::theme::Theme;
 use gpui_component::{h_flex, v_flex};
 
@@ -479,12 +479,14 @@ impl CalibrationTile {
     /// In a narrow tile the hints give way first: the text keeps its
     /// content up to `FOOTER_TEXT_SHARE` of the footer and the hint row,
     /// taking the rest, clips at its right; past that share the text
-    /// truncates. The filter field keeps the flexible slot instead, since
-    /// a field must have room to type in.
+    /// truncates. The filter field (or the fit view's typed value) keeps
+    /// the flexible slot instead, since a field must have room to type
+    /// in. In the fit view the text is the view's `{stage} · {series} ·
+    /// {n} knots`.
     pub(super) fn render_footer(&self, model: Option<&GraphModel>, theme: &Theme) -> Div {
         let id = self.id.0;
         let muted = theme.muted_foreground;
-        let hints = if self.filter_field.is_some() {
+        let hints = if self.filter_field.is_some() || self.fit_typing_up() {
             &self.hints.insert
         } else if self.picker_field_up() {
             &self.hints.name
@@ -493,24 +495,34 @@ impl CalibrationTile {
         } else {
             &self.hints.normal
         };
-        let left: gpui::AnyElement = match &self.filter_field {
-            Some(field) => h_flex()
+        let field = |input: &Entity<InputState>, lead: &'static str, selector: String| {
+            h_flex()
                 .flex_1()
                 .min_w_0()
                 .gap_1()
                 .items_center()
                 .text_color(theme.foreground)
-                .debug_selector(move || format!("calibration-filter-{id}"))
-                .child(div().flex_none().text_color(muted).child("/"))
-                .child(Input::new(&field.input).appearance(false).w_full())
-                .into_any_element(),
-            None => div()
+                .debug_selector(move || selector.clone())
+                .child(div().flex_none().text_color(muted).child(lead))
+                .child(Input::new(input).appearance(false).w_full())
+                .into_any_element()
+        };
+        let left: gpui::AnyElement = if let Some(input) = self.fit_typing() {
+            field(input, "=", format!("calibration-fit-typing-{id}"))
+        } else if let Some(f) = &self.filter_field {
+            field(&f.input, "/", format!("calibration-filter-{id}"))
+        } else {
+            let text = self
+                .fit_footer_text()
+                .or_else(|| model.map(|m| m.footer.clone()))
+                .unwrap_or_default();
+            div()
                 .flex_shrink_0()
                 .max_w(relative(FOOTER_TEXT_SHARE))
                 .truncate()
                 .debug_selector(move || format!("calibration-footer-text-{id}"))
-                .child(model.map(|m| m.footer.clone()).unwrap_or_default())
-                .into_any_element(),
+                .child(text)
+                .into_any_element()
         };
         h_flex()
             .w_full()

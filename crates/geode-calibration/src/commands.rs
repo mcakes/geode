@@ -4,7 +4,8 @@
 //! Vocabulary: `run [stage]` runs the whole pipeline, or `stage` and its
 //! consumers; `publish` asks the y/n question `p` asks; `pipeline <name>`
 //! shows another pipeline of the document; `layout` places the graph
-//! again from the home scroll.
+//! again from the home scroll; `fit <stage>` opens the fit view on a
+//! `kalman_fit` stage and `graph` returns to the graph.
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum Command {
@@ -13,10 +14,14 @@ pub enum Command {
     Publish,
     Pipeline(String),
     Layout,
+    /// The fit view on a `kalman_fit` stage.
+    Fit(String),
+    /// Back to the graph.
+    Graph,
 }
 
 /// Completion verbs, in the order offered.
-const VERBS: [&str; 4] = ["run", "publish", "pipeline", "layout"];
+const VERBS: [&str; 6] = ["run", "publish", "pipeline", "layout", "fit", "graph"];
 
 /// Parse a line without its leading colon.
 pub fn parse(line: &str) -> Result<Command, String> {
@@ -33,20 +38,25 @@ pub fn parse(line: &str) -> Result<Command, String> {
         ("pipeline", _) => Err("usage: :pipeline <name>".into()),
         ("layout", []) => Ok(Command::Layout),
         ("layout", _) => Err("usage: :layout".into()),
+        ("fit", [stage]) => Ok(Command::Fit((*stage).to_string())),
+        ("fit", _) => Err("usage: :fit <stage>".into()),
+        ("graph", []) => Ok(Command::Graph),
+        ("graph", _) => Err("usage: :graph".into()),
         (other, _) => Err(format!("unknown command '{other}'")),
     }
 }
 
 /// Unranked candidates for the word under `cursor` (a byte offset): the
-/// verbs, then the shown pipeline's stage names after `run` and the
-/// document's pipeline names after `pipeline`. The word under the cursor
-/// is the shell's to rank; the words before it decide which position is
-/// being completed.
+/// verbs, then the shown pipeline's stage names after `run`, the
+/// document's pipeline names after `pipeline` and the pipeline's fit
+/// stages after `fit`. The word under the cursor is the shell's to rank;
+/// the words before it decide which position is being completed.
 pub fn completions(
     line: &str,
     cursor: usize,
     stages: &[String],
     pipelines: &[String],
+    fits: &[String],
 ) -> Vec<String> {
     let mut cursor = cursor.min(line.len());
     while !line.is_char_boundary(cursor) {
@@ -59,6 +69,7 @@ pub fn completions(
         [] => VERBS.iter().map(|v| (*v).to_string()).collect(),
         ["run"] => stages.to_vec(),
         ["pipeline"] => pipelines.to_vec(),
+        ["fit"] => fits.to_vec(),
         _ => Vec::new(),
     }
 }
@@ -80,6 +91,8 @@ mod tests {
             Ok(Command::Pipeline("implied_forwards".into()))
         );
         assert_eq!(parse("layout"), Ok(Command::Layout));
+        assert_eq!(parse("fit repo_fit"), Ok(Command::Fit("repo_fit".into())));
+        assert_eq!(parse("graph"), Ok(Command::Graph));
     }
 
     #[test]
@@ -90,6 +103,9 @@ mod tests {
         assert_eq!(err("pipeline"), "usage: :pipeline <name>");
         assert_eq!(err("pipeline a b"), "usage: :pipeline <name>");
         assert_eq!(err("layout x"), "usage: :layout");
+        assert_eq!(err("fit"), "usage: :fit <stage>");
+        assert_eq!(err("fit a b"), "usage: :fit <stage>");
+        assert_eq!(err("graph x"), "usage: :graph");
         assert_eq!(err("bogus"), "unknown command 'bogus'");
         assert_eq!(err(""), "unknown command ''");
     }
@@ -104,27 +120,37 @@ mod tests {
             .into_iter()
             .map(str::to_string)
             .collect();
+        let fits: Vec<String> = ["repo_fit", "box_fit"]
+            .into_iter()
+            .map(str::to_string)
+            .collect();
+        let all = ["run", "publish", "pipeline", "layout", "fit", "graph"];
+        assert_eq!(completions("", 0, &stages, &pipelines, &fits), all);
         assert_eq!(
-            completions("", 0, &stages, &pipelines),
-            ["run", "publish", "pipeline", "layout"]
-        );
-        assert_eq!(
-            completions("pu", 2, &stages, &pipelines),
-            ["run", "publish", "pipeline", "layout"],
+            completions("pu", 2, &stages, &pipelines, &fits),
+            all,
             "the verb under the cursor is the shell's to rank"
         );
-        assert_eq!(completions("run ", 4, &stages, &pipelines), stages);
-        assert_eq!(completions("run par", 7, &stages, &pipelines), stages);
-        assert_eq!(completions("pipeline ", 9, &stages, &pipelines), pipelines);
-        assert!(completions("publish ", 8, &stages, &pipelines).is_empty());
-        assert!(completions("layout ", 7, &stages, &pipelines).is_empty());
+        assert_eq!(completions("run ", 4, &stages, &pipelines, &fits), stages);
+        assert_eq!(
+            completions("run par", 7, &stages, &pipelines, &fits),
+            stages
+        );
+        assert_eq!(
+            completions("pipeline ", 9, &stages, &pipelines, &fits),
+            pipelines
+        );
+        assert_eq!(completions("fit ", 4, &stages, &pipelines, &fits), fits);
+        assert!(completions("publish ", 8, &stages, &pipelines, &fits).is_empty());
+        assert!(completions("layout ", 7, &stages, &pipelines, &fits).is_empty());
+        assert!(completions("graph ", 6, &stages, &pipelines, &fits).is_empty());
         assert!(
-            completions("run parity ", 11, &stages, &pipelines).is_empty(),
+            completions("run parity ", 11, &stages, &pipelines, &fits).is_empty(),
             "one stage at most"
         );
         // A cursor inside a multibyte character falls back to its start.
         assert_eq!(
-            completions("run \u{e9}", 5, &stages, &pipelines),
+            completions("run \u{e9}", 5, &stages, &pipelines, &fits),
             stages,
             "the word under the cursor is left to the shell"
         );

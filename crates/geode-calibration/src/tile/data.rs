@@ -20,6 +20,10 @@
 //! a stage whose definition changed, and every stage downstream of it,
 //! paints stale until its next outcome, and only a source stage's change
 //! asks the documents again.
+//!
+//! An `Evaluate` answer (the fit view's draft curve) is routed apart: it
+//! is matched against its own tag and handed to `fit::deliver_evaluate`,
+//! and never merges into the results.
 
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::rc::Rc;
@@ -343,6 +347,9 @@ impl CalibrationTile {
                     result.status = StageStatus::Stale;
                 }
             }
+            // The fit view stays only while its stage survives with its
+            // knot count; a draft of a gone or reshaped stage goes.
+            self.reconcile_fit(&new, cx);
             // A run out now was computed over the old definition: its
             // answer would repaint a stale card as current. The tag is
             // forgotten, so the late answer is dropped; the next
@@ -384,6 +391,9 @@ impl CalibrationTile {
             }
         }
         self.refresh_chrome(cx);
+        // A session's drafts and view waiting for the pipeline.
+        self.adopt_restored(cx);
+        self.touch_fit();
         if ask && self.visible {
             self.requery(cx);
         } else {
@@ -402,13 +412,22 @@ impl CalibrationTile {
         self.requery_sources(None, arrival, cx);
     }
 
-    /// Forget the last underlying's documents and results. A run, publish
-    /// or upload still out for it is no longer this tile's: its tags are
-    /// forgotten, so its answer is dropped, and the verbs' notices about
-    /// it leave with it. A question armed over it is withdrawn, never
+    /// Forget the last underlying's documents and results. A run, publish,
+    /// evaluation or upload still out for it is no longer this tile's: its
+    /// tags are forgotten, so its answer is dropped, and the verbs' notices
+    /// about it leave with it. A question armed over it is withdrawn, never
     /// answered: `y` must not publish another underlying than the one the
-    /// question named. The menu's rows were about it too.
+    /// question named. The menu's rows were about it too. The fit view's
+    /// drafts were one underlying's parameters: when an underlying was
+    /// loaded (a flip, not the first load, which keeps a restored
+    /// session's drafts) they go and the view closes, before anything is
+    /// asked for the next underlying.
     fn clear_loaded(&mut self, cx: &mut Context<Self>) {
+        self.evaluate_tag = None;
+        if self.loaded_for.is_some() {
+            self.forget_drafts(cx);
+        }
+        self.touch_fit();
         self.results.clear();
         self.sources.rows.clear();
         self.sources.times.clear();
@@ -456,6 +475,9 @@ impl CalibrationTile {
         // The hold was the old pipeline's; the new one is live, or nothing.
         self.last_pipeline = None;
         self.clear_loaded(cx);
+        // Whether or not anything was loaded, the drafts named the old
+        // pipeline's stages.
+        self.forget_drafts(cx);
         self.loaded_for = None;
         self.sources.watches.clear();
         let keep = self
@@ -710,6 +732,8 @@ impl CalibrationTile {
             Err(e) => notices.push(Notice::danger(format!("{stage}: {e}"))),
         }
         self.refresh_times(cx);
+        // The fit view's production curve reads the documents in hand.
+        self.touch_fit();
         if let Some(next) = queue.pop_front() {
             match self.ask(&underlying, &next.1, tag, cx) {
                 Ok(()) => {
@@ -812,16 +836,23 @@ impl CalibrationTile {
         sent
     }
 
-    /// A run's or a publish's answer. Only the latest request of its lane
-    /// is listened for: a `Run` outcome must carry the tag of the last run
-    /// submitted, any other action the tag of the last user action, so a
-    /// late run can never be mistaken for a publish answer, nor another
-    /// tile's for this one's. The synthetic `request` stage is a refused or
-    /// failed request: its reason is a header notice, never a card.
-    /// Otherwise the stages delivered replace their results and every
-    /// other card stands. A publish's answer then sends its rows on; rows
-    /// on any other action are not a publish's and go nowhere.
+    /// A run's, a publish's or an evaluation's answer. Only the latest
+    /// request of its lane is listened for: a `Run` outcome must carry the
+    /// tag of the last run submitted, an `Evaluate` the tag of the last
+    /// evaluation (`fit::deliver_evaluate`, which paints the draft curve
+    /// and touches no result), any other action the tag of the last user
+    /// action, so a late run can never be mistaken for a publish answer,
+    /// nor another tile's for this one's. The synthetic `request` stage is
+    /// a refused or failed request: its reason is a header notice, never a
+    /// card. Otherwise the stages delivered replace their results and
+    /// every other card stands. A publish's answer then sends its rows on;
+    /// rows on any other action are not a publish's and go nowhere.
     pub fn deliver_calibration(&mut self, outcome: CalibrationOutcome, cx: &mut Context<Self>) {
+        if let RunAction::Evaluate { .. } = outcome.action {
+            self.deliver_evaluate(outcome);
+            cx.notify();
+            return;
+        }
         let CalibrationOutcome {
             key,
             tag,
@@ -860,6 +891,10 @@ impl CalibrationTile {
             self.publish_answered(if failed { None } else { publish_rows }, cx);
         }
         self.rebuild_model(cx);
+        // The fit view reads the filter and the points off the results; a
+        // draft waiting for its stage's first fit is evaluated now.
+        self.touch_fit();
+        self.evaluate_if_due(cx);
         cx.notify();
     }
 
@@ -958,10 +993,11 @@ impl CalibrationTile {
     /// Showing asks again when a counter the documents follow moved while
     /// hidden, or the underlying changed, or nothing was ever asked, or a
     /// source stage changed while hidden; else it submits the run that
-    /// completed while hidden, if one is owed.
+    /// completed while hidden, if one is owed, and the fit view's
+    /// evaluation owed for a draft edited while hidden.
     /// Hiding keeps the reads in flight; their answers land when they come,
-    /// and no run goes out until the tile is shown. An arrival made here is
-    /// deferred: the shell calls this while it draws.
+    /// and no run or evaluation goes out until the tile is shown. An
+    /// arrival made here is deferred: the shell calls this while it draws.
     pub fn set_visible(&mut self, visible: bool, cx: &mut Context<Self>) {
         if self.visible == visible {
             return;
@@ -986,6 +1022,7 @@ impl CalibrationTile {
                 self.following
                     .self_arrive(&mut DeferredDoor::new(&self.frame, cx), key, now);
             }
+            self.evaluate_if_due(cx);
         }
         cx.notify();
     }

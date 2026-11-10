@@ -12,8 +12,9 @@
 //! the cursor keys and the filter `keys`, the body and footer `paint`,
 //! the run, publish and delete verbs with the y/n bar and the edit queue
 //! `verbs`, the edit pickers `picker`, the `.` action menu `menu`, the
-//! pointer routes (each a key's twin) `pointer`, and the `:` line's
-//! vocabulary `crate::commands`.
+//! pointer routes (each a key's twin) `pointer`, the fit view's state
+//! machine and draft keys `fit`, and the `:` line's vocabulary
+//! `crate::commands`.
 
 use std::cell::Cell;
 use std::collections::BTreeMap;
@@ -41,9 +42,12 @@ use gpui_component::{ActiveTheme as _, h_flex, v_flex};
 
 use crate::commands::{self, Command};
 use crate::content::{ACTIONS, CalibrationConfig, Shared};
+use crate::core::fit::Draft;
 use crate::core::layout::Move;
+use crate::core::menu::OPEN_STAGE;
 use crate::core::model::GraphModel;
 use data::{Fetch, Sources};
+use fit::{FitCache, View};
 use keys::{FilterField, Viewport};
 use menu::MenuState;
 use paint::{Chrome, Hints};
@@ -51,6 +55,7 @@ use picker::PickerState;
 use verbs::{Pending, Publishing, Uploading, Uploads};
 
 mod data;
+mod fit;
 mod keys;
 mod menu;
 mod paint;
@@ -208,6 +213,25 @@ pub struct CalibrationTile {
     /// keeps reporting it; pruned in `refresh`.
     dismissed: Dismissals,
     header: Header,
+    /// Which view holds the tile below the header: the graph, or the fit
+    /// view over one `kalman_fit` stage (`fit`).
+    view: View,
+    /// The drafts parked by stage: a draft the fit view left when it moved
+    /// to another stage or closed, back when it returns. The open view's
+    /// own draft is not here. Dropped with the underlying and the pipeline.
+    drafts: BTreeMap<StageName, Draft>,
+    /// The tag of the last `Evaluate` sent, apart from `last_user_tag`: a
+    /// held key sends many and only the newest answer paints, and an
+    /// evaluation is never a publish answer.
+    evaluate_tag: Option<u64>,
+    /// Moves when anything the fit view's chart or pane reads changes;
+    /// the cached chart model is rebuilt on the next render after it did.
+    fit_version: u64,
+    fit_cache: Option<FitCache>,
+    /// The session's drafts and open view, parked until the live pipeline
+    /// is known: a draft is kept only for a fit stage with its knot count.
+    restored_drafts: BTreeMap<StageName, Draft>,
+    restored_fit: Option<(StageName, bool)>,
     /// Every action id the dispatch door received, so a test proves a key
     /// reached the tile through the real keymap rather than calling a verb.
     #[cfg(test)]
@@ -335,11 +359,21 @@ impl CalibrationTile {
             menu_selector: format!("calibration-menu-button-{}", id.0).into(),
             dismissed: Dismissals::default(),
             header: Header::default(),
+            view: View::Graph,
+            drafts: BTreeMap::new(),
+            evaluate_tag: None,
+            fit_version: 0,
+            fit_cache: None,
+            restored_drafts: restored.map(fit::read_session_drafts).unwrap_or_default(),
+            restored_fit: restored.and_then(fit::read_session_fit),
             #[cfg(test)]
             dispatch_log: Vec::new(),
         };
         tile.last_following = tile.frame.read(cx).following();
         tile.refresh(cx);
+        // The config may already be there: the session's drafts and view
+        // are adopted now, else when it arrives.
+        tile.adopt_restored(cx);
         tile
     }
 
@@ -449,10 +483,8 @@ impl CalibrationTile {
         }
         let graph = self.graph_pipeline();
         let pipeline = graph.as_ref();
-        self.header.title = match &underlying {
-            Some(u) => format!("{TITLE} \u{b7} {u}").into(),
-            None => SharedString::new_static(TITLE),
-        };
+        self.header.underlying = underlying;
+        self.refresh_title();
         self.header.counts = pipeline.map(|p| {
             let fits = p
                 .stages
@@ -479,7 +511,6 @@ impl CalibrationTile {
             let names: Vec<&str> = self.header.datasets.iter().map(String::as_str).collect();
             self.health.reask(cx, |d| d.health_for_datasets(&names));
         }
-        self.header.underlying = underlying;
         self.notices = config
             .as_ref()
             .map(|c| c.diagnostics.iter().map(notice_of).collect())
@@ -513,12 +544,16 @@ impl CalibrationTile {
             .collect()
     }
 
-    /// `insert` while the filter field, the picker's name field or an
-    /// armed question holds the keys (the shell then routes bare keys to
-    /// the focused element), `menu` while the action menu or a picker list
-    /// is up, else `normal`.
+    /// `insert` while the filter field, the picker's name field, the fit
+    /// view's typed value or an armed question holds the keys (the shell
+    /// then routes bare keys to the focused element), `menu` while the
+    /// action menu or a picker list is up, else `normal`.
     fn mode(&self) -> &'static str {
-        if self.filter_field.is_some() || self.confirm.is_some() || self.picker_field_up() {
+        if self.filter_field.is_some()
+            || self.confirm.is_some()
+            || self.picker_field_up()
+            || self.fit_typing_up()
+        {
             "insert"
         } else if self.menu.is_some() || self.picker_list_up() {
             "menu"
@@ -529,15 +564,19 @@ impl CalibrationTile {
 
     /// No `.counts()`: the tile has no counted motion, and the stage
     /// jumps are `g N` chords, so a bare digit is nothing here. `view`
-    /// says which view holds the tile (`graph`, or `fit` once the fit
-    /// view takes it over), so the fit view's tables resolve only there.
-    /// With the menu up, `popup == actions` names it; with a picker list
-    /// up, `popup == list`; either way `tilelist` lets the shell's shared
+    /// says which view holds the tile (`graph`, or `fit` while the fit
+    /// view has it), so each view's tables resolve only there. With the
+    /// menu up, `popup == actions` names it; with a picker list up,
+    /// `popup == list`; either way `tilelist` lets the shell's shared
     /// `j`/`k` and arrows step it.
     pub fn key_context(&self) -> KeyContext {
+        let view = match self.view {
+            View::Graph => "graph",
+            View::Fit(_) => "fit",
+        };
         let ctx = KeyContext::new(crate::KIND)
             .pair("mode", self.mode())
-            .pair("view", "graph");
+            .pair("view", view);
         if self.menu.is_some() {
             ctx.pair("popup", "actions").tilelist()
         } else if self.picker_list_up() {
@@ -550,11 +589,17 @@ impl CalibrationTile {
     /// `true` for this module's own registered actions: a bound key is
     /// never the shell's; and, while the menu or a picker list is up, for
     /// the shell's shared list steps. The shell's shared `motion::*` steps
-    /// are taken as the cursor keys, so the palette's motions move the
-    /// cursor too. Anything else falls through to the shell. A verb other
-    /// than the menu's own closes the menu first, one other than the
-    /// picker's own closes the picker, and any verb but `cancel` reaching
-    /// the tile past an armed question (the palette) answers it no.
+    /// are taken as the cursor keys (the parameter keys in the fit view),
+    /// so the palette's motions move the cursor too. The shell's
+    /// `config::calibration`, offered to the focused tile before the
+    /// dialog opens, is taken when the graph's cursor is on a `kalman_fit`
+    /// of the live pipeline: the fit view opens instead of the dialog;
+    /// over any other stage, or in the fit view, it is the shell's and
+    /// opens the dialog as before. Anything else falls through to the
+    /// shell. A verb other than the menu's own closes the menu first, one
+    /// other than the picker's own closes the picker, and any verb but
+    /// `cancel` reaching the tile past an armed question (the palette)
+    /// answers it no.
     pub fn dispatch(
         &mut self,
         action: &ActionId,
@@ -562,6 +607,24 @@ impl CalibrationTile {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> bool {
+        if action.0 == OPEN_STAGE {
+            if !self.cursor_opens_fit() {
+                return false;
+            }
+            #[cfg(test)]
+            self.dispatch_log.push(action.clone());
+            let cursor = self.cursor.clone().unwrap_or_default();
+            self.close_menu(cx);
+            self.close_picker(window, cx);
+            confirm::cancel(self, window, cx);
+            return match self.open_fit(&cursor, window, cx) {
+                Ok(()) => true,
+                Err(reason) => {
+                    self.refuse(reason, cx);
+                    false
+                }
+            };
+        }
         let list_up = self.menu.is_some() || self.picker_list_up();
         let verb = match action.0.as_str() {
             motion::MENU_DOWN if list_up => "list_down",
@@ -581,7 +644,9 @@ impl CalibrationTile {
                 confirm::cancel(self, window, cx);
                 self.close_menu(cx);
                 self.close_picker(window, cx);
-                self.move_cursor(step, cx);
+                if !self.fit_motion(step, cx) {
+                    self.move_cursor(step, cx);
+                }
                 return true;
             }
         };
@@ -602,15 +667,21 @@ impl CalibrationTile {
         if verb != "cancel" {
             confirm::cancel(self, window, cx);
         }
+        if self.fit_verb(verb, window, cx) {
+            return true;
+        }
         match verb {
             "cursor_left" => self.move_cursor(Move::Left, cx),
             "cursor_right" => self.move_cursor(Move::Right, cx),
             "cursor_up" => self.move_cursor(Move::Up, cx),
             "cursor_down" => self.move_cursor(Move::Down, cx),
             "filter" => self.open_filter(window, cx),
-            // `enter`: the picker's pick while one is up, else the
-            // filter's keep.
+            // `enter`: the picker's pick while one is up, the fit view's
+            // typed value while that is, else the filter's keep.
             "commit" | "menu_pick" if self.picker.is_some() => self.commit_picker(window, cx),
+            "commit" if self.fit_typing_up() => {
+                self.commit_typing(window, cx);
+            }
             "commit" => self.commit_filter(window, cx),
             "relayout" => self.relayout(cx),
             "run_from" => self.run_from_cursor(cx),
@@ -656,10 +727,10 @@ impl CalibrationTile {
                     self.step_menu(-1, cx);
                 }
             }
-            // `escape` peels: an armed question, the picker, the filter
-            // field, the menu; last in line, with nothing else to cancel,
-            // it dismisses the header's notices, and is handled only when
-            // it did.
+            // `escape` peels: an armed question, the picker, the fit
+            // view's typed value, the filter field, the menu; last in
+            // line, with nothing else to cancel, it dismisses the header's
+            // notices, and is handled only when it did.
             "cancel" => {
                 // A live port drag is the topmost thing to dismiss: it
                 // ends, its preview with it, and the press stops there.
@@ -670,6 +741,9 @@ impl CalibrationTile {
                     return true;
                 }
                 if self.close_picker(window, cx) {
+                    return true;
+                }
+                if self.cancel_typing(window, cx) {
                     return true;
                 }
                 if self.cancel_filter(window, cx) {
@@ -694,7 +768,8 @@ impl CalibrationTile {
     }
 
     /// The `:` line (`crate::commands`): `run [stage]`, `publish`,
-    /// `pipeline <name>` and `layout`. A refusal is the line's answer.
+    /// `pipeline <name>`, `layout`, `fit <stage>` and `graph`. A refusal
+    /// is the line's answer.
     pub fn command(
         &mut self,
         line: &str,
@@ -709,11 +784,17 @@ impl CalibrationTile {
             Command::Run(from) => self.run_verb(from, cx),
             Command::Publish => self.publish_verb(window, cx),
             Command::Pipeline(name) => self.switch_pipeline(name, cx),
+            Command::Fit(stage) => self.open_fit(&stage, window, cx),
+            Command::Graph => {
+                self.leave_fit(window, cx);
+                Ok(())
+            }
         }
     }
 
-    /// The verbs, then the shown pipeline's stages after `run` and the
-    /// document's pipelines after `pipeline`.
+    /// The verbs, then the shown pipeline's stages after `run`, the
+    /// document's pipelines after `pipeline` and the pipeline's fit stages
+    /// after `fit`.
     pub fn completions(&self, line: &str, cursor: usize) -> Vec<String> {
         let config = self.shared.config.borrow();
         let pipelines: Vec<String> = config
@@ -726,12 +807,14 @@ impl CalibrationTile {
                     .collect()
             })
             .unwrap_or_default();
-        let stages: Vec<String> = config
-            .as_ref()
-            .and_then(|c| self.pipeline_in(c))
+        let pipeline = config.as_ref().and_then(|c| self.pipeline_in(c));
+        let stages: Vec<String> = pipeline
             .map(|p| p.stages.iter().map(|s| s.name.clone()).collect())
             .unwrap_or_default();
-        commands::completions(line, cursor, &stages, &pipelines)
+        let fits = pipeline
+            .map(crate::core::fit::fit_stages)
+            .unwrap_or_default();
+        commands::completions(line, cursor, &stages, &pipelines, &fits)
     }
 
     pub fn set_stack(&mut self, stack: Option<StackHandle>, cx: &mut Context<Self>) {
@@ -744,15 +827,18 @@ impl CalibrationTile {
         cx.notify();
     }
 
-    /// `Calibration · {underlying}`, or `Calibration` with none.
+    /// `Calibration · {underlying}` (`› {stage}` while the fit view is
+    /// open), or `Calibration` with none.
     pub fn title(&self) -> SharedString {
         self.header.title.clone()
     }
 
-    /// `{ underlying, pipeline, cursor }`, each while set. The pipeline is
-    /// the one shown: a record saved without one restores to the first
-    /// pipeline of the config as it is then, so once the tile knows which
-    /// that is it saves the name.
+    /// `{ underlying, pipeline, cursor }`, each while set, then every
+    /// draft under `drafts.<stage>` as `{ params }` and, while the fit
+    /// view is open, `fit = { stage, residuals }`. The pipeline is the one
+    /// shown: a record saved without one restores to the first pipeline
+    /// of the config as it is then, so once the tile knows which that is
+    /// it saves the name.
     pub fn serialize(&self) -> toml::Table {
         let mut t = toml::Table::new();
         let pipeline = self.pipeline_name.clone().or_else(|| {
@@ -770,6 +856,12 @@ impl CalibrationTile {
             if let Some(v) = value {
                 t.insert(key.into(), toml::Value::String(v.clone()));
             }
+        }
+        if let Some(drafts) = self.session_drafts() {
+            t.insert(fit::DRAFTS_KEY.into(), toml::Value::Table(drafts));
+        }
+        if let Some(fit) = self.session_fit() {
+            t.insert(fit::FIT_KEY.into(), toml::Value::Table(fit));
         }
         t
     }
@@ -907,7 +999,14 @@ impl Render for CalibrationTile {
             .confirm
             .as_ref()
             .map(|c| confirm::bar(c, &tile, move || format!("calibration-confirm-{id}"), theme));
-        let body = if let Some(model) = &self.model {
+        let body = if let View::Fit(_) = &self.view {
+            let colors = fit::FitColors {
+                color: theme.foreground,
+                ring: theme.ring,
+                muted,
+            };
+            self.render_fit_body(colors)
+        } else if let Some(model) = &self.model {
             self.render_graph(&tile, model, theme, window, cx)
         } else {
             v_flex()

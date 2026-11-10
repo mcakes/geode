@@ -366,7 +366,10 @@ insert` (the underlying picker's field) it binds `enter`, `escape` and
 difference chooser) `enter` and `escape`, its steps being the shared ones.
 Its normal-mode `escape` is `volslice::cancel`, which dismisses the footer
 notice when there is nothing else to cancel.
-The calibration fragment binds its verbs under `mode == normal`: `h`/`l`
+The calibration fragment binds the graph's verbs under `view == graph &&
+mode == normal` (its context always says which view holds the tile, so
+the fit view's tables, under `view == fit`, and the graph's never both
+resolve): `h`/`l`
 and the arrows walk the graph's edges (to an input, to a consumer), `j`/`k`
 the stages of one depth, the chords `g 1`..`g 9` jump to a stage by its
 layout order (`g` alone is unbound so the chords stay reachable, and its
@@ -382,22 +385,32 @@ input is changed in the dialog, which `enter` opens), `a` proposes a new
 stage (a kind list, then a name field) to the dialog, `shift+l` relays out
 the graph and `.` opens the action menu (the header's `⋯` opens the same
 one). `enter` is bound to the shell's own `config::calibration`, which the
-shell resolves before the tile sees the key: over a cursor on a stage of a
-valid pipeline (`config_object`) it opens the Calibration stages dialog at
+shell resolves before the tile sees the key and offers to the focused tile
+first: over a `kalman_fit` of the live pipeline the tile takes it and
+opens its fit view; otherwise, over a cursor on a stage of a valid
+pipeline (`config_object`), it opens the Calibration stages dialog at
 that stage's Edit screen, else on Browse (the menu's `Open stage` asks for
 the same action through `Frame::request_action`, as `a` does for the
-seeded stage it proposes). Under `mode == insert` (the filter field and
-the add picker's name field; an armed y/n bar reports `insert` too, its
-prompt holding the keyboard as a field does) it binds `enter`, `escape`
-and `up`/`down` (`calibration::list_down`/`list_up`); under `mode == menu`
+seeded stage it proposes). Under `view == graph && mode == insert` (the
+filter field and the add picker's name field; an armed y/n bar reports
+`insert` too, its prompt holding the keyboard as a field does) it binds
+`enter`, `escape` and `up`/`down` (`calibration::list_down`/`list_up`);
+under `mode == menu`
 with `popup == actions` `enter` picks the highlighted row
 (`calibration::menu_pick`), `escape` closes and `.` toggles, and with
 `popup == list` (the fieldless connect, disconnect and kind lists) `enter`
 picks (`calibration::commit`) and `escape` discards, the steps being the
 shared ones under `tilelist`. Its normal-mode `escape` is
 `calibration::cancel`, which ends a live port drag, answers an armed
-question no, closes the picker, the filter field or the menu, and last
-dismisses the header's notices, handled only when it did one of these.
+question no, closes the picker, the fit view's typed value, the filter
+field or the menu, and last dismisses the header's notices, handled only
+when it did one of these. Under `view == fit && mode == normal` the fit
+view binds `escape` (`fit_close`), `]`/`[` (the next and previous fit
+stage), `j`/`k` and the arrows (the parameter cursor), `h`/`l` and the
+arrows (a step of one basis point; `shift` ten), `i` (type a value), `u`
+(undo), `shift+r` (revert), `p`, `s`, `v` (the residual pane), `tab` (the
+chart or the pane) and `.`; under `view == fit && mode == insert` (the
+typed value) `enter` and `escape`.
 The classifications fragment binds its label verbs under `mode == normal`
 (`i`/`enter` edit with the caret at the end, `shift+i` edit with the label
 selected, `x`/`d d` clear, `o`/`shift+o` add a value, `s` cycle the label

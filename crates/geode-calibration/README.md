@@ -10,8 +10,10 @@ the painted graph with its cursor keys and filter, the run and publish
 verbs with the y/n bar, the graph edits (connect, disconnect, add and
 delete a stage, each a whole-object edit of the `calibration` document
 through the shell's config path; `enter` opens a stage in the shell's
-dialog), the `.` action menu, the `:` line, and the pure layout, render
-model, menu rows and edits under `core/`.
+dialog, or the fit view for a `kalman_fit`), the fit view (a fit stage's
+chart and parameter pane with a draft the engine evaluates on every edit),
+the `.` action menu, the `:` line, and the pure layout, render model, menu
+rows, edits, draft and fit model under `core/`.
 
 ## Module map
 
@@ -45,8 +47,9 @@ model, menu rows and edits under `core/`.
   stage), no pipeline (`Run all`, `Add stage…` and the rest), or the
   publish refusal `p` would give. `Open stage` is the shell's
   `config::calibration` (`OPEN_STAGE`): its pick asks the shell through
-  `FrameRef::request_action`, since the tile's dispatch does not carry a
-  shell action.
+  `FrameRef::request_action`, since the tile cannot open the dialog
+  itself; the shell offers the action to the focused tile first, so over
+  a `kalman_fit` the pick opens the fit view as `enter` does.
   `edits.rs` is the graph edits as whole-object `ConfigEdit`s over the
   pipeline's typed ports: `open_port` (the first unfilled fixed port,
   which is the port at `inputs.len()` since inputs match fixed ports by
@@ -91,9 +94,10 @@ model, menu rows and edits under `core/`.
   `last run` (`HH:MM:SS` through `Clock`), all `—` before a fit;
   `cursor_targets` are the parameter rows.
 - `commands.rs`: the `:` line's vocabulary as data: `run [stage]`,
-  `publish`, `pipeline <name>`, `layout`, with the usage line each
-  refuses with, and `completions` (the verbs; stage names after `run`,
-  pipeline names after `pipeline`).
+  `publish`, `pipeline <name>`, `layout`, `fit <stage>`, `graph`, with
+  the usage line each refuses with, and `completions` (the verbs; stage
+  names after `run`, pipeline names after `pipeline`, fit stage names
+  after `fit`).
 - `content.rs`: `CalibrationConfig` (what the app pushes: the pipelines
   `from_doc` accepted and `check_against` kept, the schema the service
   serves, the egress targets with the documents each accepts, every
@@ -108,12 +112,18 @@ model, menu rows and edits under `core/`.
   `Calibration`, accepts `underlying_ref`, launch table `{ underlying =
   "<u>" }`, `set_config` to store a config and tell every live tile), the
   tile's `TileContent` door (`follows()` is `true`), `ACTIONS` and the
-  `DEFAULT_KEYMAP` fragment: the graph's four tables and the fit view's
-  two, under `view == fit`.
+  `DEFAULT_KEYMAP` fragment: the graph's four tables (its normal and
+  insert ones under `view == graph`) and the fit view's two, under `view
+  == fit`, so the two views' tables are disjoint.
 - `tile/`: the hosted entity and its tests. `mod.rs` holds the state,
   `dispatch`, the `:` line's routing and `Render`; `data.rs` the data flow
   (source reads, the request builder, runs, outcomes, the pipeline switch,
-  the config push's reconciliation) and `rebuild_model`; `keys.rs` the cursor moves, the `g N` jumps, the
+  the config push's reconciliation) and `rebuild_model`; `fit.rs` the fit
+  view (`View`, `FitView`: open, close and the `]`/`[` cycle, the
+  parameter cursor and draft keys, the typed value's field, the
+  `Evaluate` submission under `evaluate_tag` and its answer into the
+  draft curve, the cached chart model and the pane rows, the parked
+  drafts and their session tables); `keys.rs` the cursor moves, the `g N` jumps, the
   filter field's lifecycle, the scroll that keeps the cursor's card in
   view and the viewport measurement; `verbs.rs` the run, publish and
   delete verbs, the `ConfirmHost` (the y/n bar's payload
@@ -147,7 +157,8 @@ cargo test -p geode-calibration
 ## What it paints
 
 The header: `Calibration · {underlying}` (the followed group's single
-underlying, else the tile's own), a muted `{n} stages · {k} fits` for the
+underlying, else the tile's own; `› {stage}` after it while the fit view
+is open), a muted `{n} stages · {k} fits` for the
 shown pipeline (`k` counts its `kalman_fit` stages), then the shared
 cluster: the mode icon, the config's findings as notices (a dropped
 pipeline is a warning, a structural error danger), the newest source
@@ -198,14 +209,16 @@ truncates.
 ## Keys
 
 Every action but `calibration::fit_open` is bound in the fragment; the
-palette and the `⋯` menu name that one, and `enter` on a fit stage reaches
-the fit view through the shell's `config::calibration`, which the focused
-tile is offered first. The graph's tables are below; the fit view's are
-under [Fit view keys](#fit-view-keys).
+palette names that one, and `enter` on a fit stage (as the `⋯` menu's
+`Open stage` and a card's double press, which ask for the same action)
+reaches the fit view through the shell's `config::calibration`, which the
+focused tile is offered first and takes when the graph's cursor is on a
+`kalman_fit` of the live pipeline. The graph's tables are below; the fit
+view's are under [Fit view keys](#fit-view-keys).
 
 | Key | Action |
 |---|---|
-| `enter` | The shell's `config::calibration`: open the cursor's stage in the Calibration stages dialog at its Edit screen; with no stage under the cursor (none, one the pipeline lacks, or a pipeline the reader dropped) the dialog opens on Browse. `config_object` names the stage; also the `⋯` menu's `Open stage` |
+| `enter` | The shell's `config::calibration`, offered to the tile first: on a `kalman_fit` of the live pipeline the tile takes it and opens the fit view; otherwise open the cursor's stage in the Calibration stages dialog at its Edit screen, and with no stage under the cursor (none, one the pipeline lacks, or a pipeline the reader dropped) the dialog opens on Browse. `config_object` names the stage; also the `⋯` menu's `Open stage` |
 | `h` / `left`, `l` / `right` | Cursor to the first input (port order), to the first consumer (document order); else the nearest card of the adjacent layer |
 | `k` / `up`, `j` / `down` | Cursor up and down among the stages of one depth, no wrap |
 | `g 1`..`g 9` | Cursor to the Nth stage in layout order (layer-major, barycentre rows) |
@@ -244,9 +257,45 @@ card in layout order, or leaves it when nothing matches.
 
 ### Fit view keys
 
-The fit view's tables are bound under `view == fit`, which the context
-carries only while the view is up. The view itself is being built: until
-its `dispatch` arms land, these ids reach the tile and return `false`.
+The fit view takes the tile over below the header for one `kalman_fit`
+stage of the live pipeline: opened by `enter` on its card (through
+`config::calibration`), `:fit <stage>` or the palette's `Open fit view`
+on the cursor's stage, refused by name for any other stage (`{stage} is
+not a fit stage`, `unknown stage '{stage}'`, `no pipeline`). The header
+reads `Calibration · {underlying} › {stage}`, the footer `{stage} ·
+{series} · {n} knots`, the graph cursor sits on the stage (so `escape`
+lands on its card and the dialog's object is the stage) and the context
+says `view == fit`, under which alone these tables resolve.
+
+The view shows the stage's filter curve (its last result's `Fit`), the
+points it fits (its first input's `TermPoints`), the production curve
+(the document keyed `[underlying, series]` among the source stage's rows
+that reads the document the publish stage writes, else any source's) and
+the draft's curve. The draft is the trader's edit of the filter's
+parameters and the source of truth: every edit that leaves it differing
+from the filter submits `RunAction::Evaluate { stage, params }` under the
+next run tag, remembered as `evaluate_tag` apart from the run and user
+tags; only that tag's answer is read, so a held key paints the last
+answer and no earlier one, and the answer's `Fit` becomes the dashed draft
+curve and nothing else — it never enters the results, so the cards and
+the filter curve stand until a run replaces them. A refused submission
+(`calibration queue full`) is a status notice and the curve stays; the
+next edit retries. An edit that brings the draft back onto the filter's
+values drops it (and its curve), nothing evaluated. A step or a typed
+value on a stage with no fit yet is refused `no fit yet — run first`,
+and the pane shows `—` in every row. Hidden, an edit still updates the
+draft but evaluates nothing; one evaluation goes out on show.
+
+A draft parks when the view leaves its stage (`]`, `[`, `escape`) and
+returns with the view, evaluated again so its curve repaints. The session
+saves every draft under `drafts.<stage>` as `{ params }` and the open view
+as `fit = { stage, residuals }`; a restored draft is kept once the
+pipeline is known to hold its stage as a fit with as many knots, and the
+saved view reopens then. A change of underlying or pipeline drops every
+draft and closes the view before anything is asked for the new one; a
+config push keeps the view while its stage survives with the knot count
+it opened on, else closes it under `{stage} changed — fit view closed`
+and drops its draft.
 
 | Key | Action |
 |---|---|
@@ -264,11 +313,19 @@ its `dispatch` arms land, these ids reach the tile and return `false`.
 | `tab` | `fit_pane`: switch between the chart and the pane |
 | `.` | `calibration::menu`, as on the graph |
 
-Under `view == fit && mode == insert` (a typed value) `enter` is
-`calibration::commit` and `escape` `calibration::cancel`, the graph's
-verbs. `calibration::fit_open` (`Open fit view`) has no key: `enter` on a
-fit stage reaches the view through the shell's `config::calibration`, and
-the palette and the `⋯` menu name the action.
+Under `view == fit && mode == insert` (a typed value: `i` opens a field
+in the footer whose placeholder is the value shown; `enter` reads
+`1.25%`, `125bp` or a plain ratio into the cursor's parameter and
+evaluates, a text that is not a rate being a notice with the field still
+up) `enter` is `calibration::commit` and `escape` `calibration::cancel`,
+the graph's verbs: `escape` cancels the typing alone and the view stays.
+`u` walks the latest edit back and evaluates (or drops a draft that no
+longer differs); `shift+r` drops the draft and its curve outright. `j`/`k`
+clamp at the first and last parameter. The shell's shared `motion::*`
+steps walk the parameters (rows) and step the cursor's one (columns).
+`calibration::fit_open` (`Open fit view`) has no key: `enter` on a fit
+stage reaches the view through the shell's `config::calibration`, and the
+palette names the action.
 
 ## Pointer
 
@@ -296,15 +353,18 @@ hovering starts no drag, since a drag needs a press and a move.
 The `:` line reads `run [stage]` (the whole pipeline, or `stage` and its
 consumers; `unknown stage '<s>'` for a name the pipeline lacks), `publish`
 (the y/n question `p` asks), `pipeline <name>` (another pipeline of the
-document: the results, documents and watches of the old one go, the
-question and the menu close, a cursor the new pipeline lacks is dropped,
-and a shown tile asks the new sources; `unknown pipeline '<name>'`
-otherwise) and `layout` (the graph placed again from the home scroll, the
-cursor left where it is). A refusal the key would show as a notice is
-the line's answer here (`waiting for a, b`, `publish is held: …`); every
-other line is refused `unknown command '<verb>'` or the verb's usage.
-`completions` offers the verbs, then stage names after `run ` and
-pipeline names after `pipeline `.
+document: the results, documents, watches and drafts of the old one go,
+the question, the menu and the fit view close, a cursor the new pipeline
+lacks is dropped, and a shown tile asks the new sources; `unknown
+pipeline '<name>'` otherwise), `layout` (the graph placed again from the
+home scroll, the cursor left where it is), `fit <stage>` (the fit view
+on a `kalman_fit` of the live pipeline, switching in place when the view
+is up) and `graph` (back to the graph; nothing when already there). A
+refusal the key would show as a notice is the line's answer here
+(`waiting for a, b`, `publish is held: …`, `parity is not a fit stage`);
+every other line is refused `unknown command '<verb>'` or the verb's
+usage. `completions` offers the verbs, then stage names after `run `,
+pipeline names after `pipeline ` and fit stage names after `fit `.
 
 ## Run and publish
 
@@ -345,9 +405,16 @@ menu and forgets the publish and uploads in flight with the rest, so `y`
 can never publish for an underlying the question did not name.
 
 The session table holds `underlying`, `pipeline` and `cursor`, each while
-set. A record without `pipeline` means the config's first pipeline, and
-once the tile knows which that is it saves the name. The launch table
-`{ underlying = "<u>" }` restores through the same reader.
+set, then `drafts.<stage> = { params = [..] }` for every draft of the fit
+view and `fit = { stage, residuals }` while the view is open. A record
+without `pipeline` means the config's first pipeline, and once the tile
+knows which that is it saves the name. The launch table
+`{ underlying = "<u>" }` restores through the same reader. The drafts
+and the view are parked until the live pipeline is known (a restored
+tile may see its config later) and adopted then: a draft whose stage is
+not a fit of as many knots is dropped, a view whose stage is gone stays
+closed. The first load of an underlying keeps them; only a change of
+underlying after one was loaded drops them.
 
 ## Graph edits
 
@@ -475,7 +542,12 @@ stays. The model is rebuilt once per push.
   the notices are prepared when the tile is built, when a config is pushed
   and when the followed group's underlying changes.
 - A registered action's key is the tile's: `dispatch` answers `true` for
-  every `calibration::*` id, except `cancel` with nothing to dismiss.
+  every `calibration::*` id, except `cancel` with nothing to dismiss; and
+  for the shell's `config::calibration` exactly when the graph's cursor
+  is on a `kalman_fit` of the live pipeline, which opens the fit view.
+- The graph's normal and insert tables say `view == graph`, the fit
+  view's `view == fit`: no key bound in one resolves in the other, so `l`
+  is a consumer on the graph and a step in the view.
 - The edits read the live pipeline and the config's `sources` alone,
   never the configuration: a held, dropped pipeline connects, adds and
   deletes nothing (`no pipeline`); a candidate is offered only if the
@@ -490,10 +562,17 @@ stays. The model is rebuilt once per push.
   must carry the last run's tag, a publish the last user action's, so a
   late run is never read as a publish answer; `publish_rows` are read only
   off a `Publish` outcome.
-- Only an outcome changes a stage's result. An upload's answer counts
-  toward the last publish and, when every document landed, hands the time
-  to the model (`ModelInput::uploaded_at`), which trails it on the publish
-  card; it never writes into the results.
+- Only a run's or a publish's outcome changes a stage's result. An
+  upload's answer counts toward the last publish and, when every document
+  landed, hands the time to the model (`ModelInput::uploaded_at`), which
+  trails it on the publish card; it never writes into the results. An
+  `Evaluate` answer (matched by `evaluate_tag` alone, the stage it names
+  being the view's) becomes the fit view's draft curve and never enters
+  the results either.
+- The fit view's draft is the source of truth: the curve it paints is the
+  engine's answer to the draft's parameters, kept until the next answer,
+  and a draft back on the filter's values is no draft. Drafts die with
+  their underlying and their pipeline (`clear_loaded`, `switch_pipeline`).
 - A question armed over one underlying dies with it: `clear_loaded`
   withdraws the confirm (and closes the menu) on an underlying flip and a
   pipeline switch, and `y` compares the question's underlying, document

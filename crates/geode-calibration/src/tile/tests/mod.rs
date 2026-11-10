@@ -4,6 +4,7 @@
 
 mod data;
 mod edits;
+mod fit;
 mod harness;
 mod keys;
 mod pointer;
@@ -138,9 +139,10 @@ fn a_config_finding_is_a_header_notice_that_escape_dismisses(cx: &mut gpui::Test
 }
 
 /// `enter` resolves to the shell's `config::calibration` through the
-/// tile's keymap and the tile does not take it (the shell opens the
-/// dialog); `config_object` names the cursor's stage so the dialog lands on
-/// it.
+/// tile's keymap and, over a stage with no view of its own, the tile does
+/// not take it (the shell opens the dialog); `config_object` names the
+/// cursor's stage so the dialog lands on it. Over a `kalman_fit` the tile
+/// takes it instead (`tests::fit`).
 #[gpui::test]
 fn enter_dispatches_the_shell_config_action_and_config_object_is_the_cursor(
     cx: &mut gpui::TestAppContext,
@@ -148,13 +150,13 @@ fn enter_dispatches_the_shell_config_action_and_config_object_is_the_cursor(
     let (h, mut vcx) = open_with(
         cx,
         Some(builtin_config()),
-        Some(restored(Some("SPX"), None, Some("repo_fit"))),
+        Some(restored(Some("SPX"), None, Some("parity"))),
     );
     assert_eq!(
         h.config_object(&vcx),
         Some(ConfigObject {
             doc: CALIBRATION_DOC,
-            name: "repo_fit".into(),
+            name: "parity".into(),
             seed: None,
         })
     );
@@ -164,7 +166,7 @@ fn enter_dispatches_the_shell_config_action_and_config_object_is_the_cursor(
         !h.act(&mut vcx, "config::calibration"),
         "the shell's action, not the tile's"
     );
-    assert_eq!(h.cursor(&vcx).as_deref(), Some("repo_fit"), "nothing moved");
+    assert_eq!(h.cursor(&vcx).as_deref(), Some("parity"), "nothing moved");
 }
 
 /// Without a cursor on a stage there is nothing to open: a restored cursor

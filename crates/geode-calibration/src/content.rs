@@ -87,7 +87,10 @@ pub const ACTIONS: &[(&str, &str)] = &[
 /// validation requires each predicate to be a conjunction beginning with
 /// that context. Within the tile these bindings take precedence over
 /// workspace bindings, so `/` filters stages here rather than opening the
-/// shell's find.
+/// shell's find. The graph's normal and insert tables say `view ==
+/// graph` and the fit view's `view == fit`, so the two views' tables are
+/// disjoint: a key bound in one never resolves in the other. The menu
+/// tables say neither, since the menu opens in both views.
 ///
 /// The stage jumps are `g 1` … `g 9`, spelled as the vol board spells its
 /// tab chords, so the same prefix reaches a numbered thing in every tile;
@@ -96,7 +99,7 @@ pub const ACTIONS: &[(&str, &str)] = &[
 /// bare digit is nothing here.
 pub const DEFAULT_KEYMAP: &str = r#"
 [[bindings]]
-context = "calibration && mode == normal"
+context = "calibration && view == graph && mode == normal"
 [bindings.keys]
 # The cursor walks the graph's edges: left to an input, right to a
 # consumer, up and down between the stages of one depth.
@@ -127,9 +130,10 @@ context = "calibration && mode == normal"
 "a" = "calibration::add"
 "d" = "calibration::delete"
 "." = "calibration::menu"
-# The shell's own action: the shell resolves it before the tile sees the
-# key, and `config_object` names the cursor's stage, so the dialog opens
-# at that stage's Edit screen (the `⋯` menu's `Open stage` asks the same).
+# The shell's own action, offered to the focused tile first: over a
+# `kalman_fit` the tile takes it and opens the fit view; over any other
+# stage `config_object` names the cursor's stage, so the dialog opens at
+# that stage's Edit screen (the `⋯` menu's `Open stage` asks the same).
 "enter" = "config::calibration"
 # Last in line: with nothing else to cancel, `escape` dismisses the
 # header's warning and danger notices.
@@ -138,7 +142,7 @@ context = "calibration && mode == normal"
 # The filter and the add picker's name field: a field, so only these keys
 # are claimed and every other bare key types.
 [[bindings]]
-context = "calibration && mode == insert"
+context = "calibration && view == graph && mode == insert"
 [bindings.keys]
 "enter" = "calibration::commit"
 "escape" = "calibration::cancel"
@@ -514,6 +518,26 @@ mod tests {
         assert!(
             contexts.contains(&"calibration && view == fit && mode == insert"),
             "{contexts:?}"
+        );
+        // The graph's and the fit view's tables are disjoint by view: a
+        // normal- or insert-mode table names one view or the other, so a
+        // key bound for the graph (`l` to a consumer) never resolves in
+        // the fit view, where it steps a parameter.
+        for context in &contexts {
+            if context.contains("mode == normal") || context.contains("mode == insert") {
+                assert!(
+                    context.contains("view == graph") ^ context.contains("view == fit"),
+                    "{context} names neither view or both"
+                );
+            }
+        }
+        assert_eq!(
+            contexts
+                .iter()
+                .filter(|c| c.contains("view == graph"))
+                .count(),
+            2,
+            "the graph's normal and insert tables: {contexts:?}"
         );
         let mut bound = 0;
         for b in bindings {
