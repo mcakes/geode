@@ -486,8 +486,9 @@ with the view open on a draft and the user lane free (`open a fit stage
 and edit a parameter` otherwise, else the key's own refusal).
 
 A seed or publish out when a config push lands is forgotten at the push
-when the stale set holds the seed's stage, or any stage while a publish is
-out (its rows were rasterized over the old definition): `last_user_tag`,
+when the stale set holds the seed's stage or any stage downstream of it
+(the stages its answer reports), or any stage while a publish is out (its
+rows were rasterized over the old definition): `last_user_tag`,
 `seeding` and `publishing` are cleared and the status notice `seed
 answered after the stage changed — run again` (or `publish answered after
 the stage changed — run again`) is set then, so the trader learns at once
@@ -660,9 +661,10 @@ stays. The model is rebuilt once per push.
   action's, so a late run is never read as a publish answer;
   `publish_rows` are read only off a `Publish` outcome.
 - A user-lane answer that lands after its stage changed is dropped with a
-  notice: a config push that stales a seed's stage, or any stage while a
-  publish is out, forgets the tag at the push and says so, and the stale
-  cards stand until an outcome computed over the new definition.
+  notice: a config push that stales a seed's stage or a stage downstream
+  of it, or any stage while a publish is out, forgets the tag at the push
+  and says so, and the stale cards stand until an outcome computed over
+  the new definition.
 - `y` sends the parameters the question captured or nothing: a publish
   from a draft, or a seed, whose draft moved or went since the ask is
   refused.

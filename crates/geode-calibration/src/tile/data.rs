@@ -171,6 +171,24 @@ fn reconcile(
     }
 }
 
+/// Whether `from`, or any stage downstream of it in `pipeline`, is in
+/// `set`: the stages a `Seed { stage: from }` answer reports, against the
+/// stale set.
+fn reaches(pipeline: &Pipeline, from: &str, set: &BTreeSet<StageName>) -> bool {
+    let mut seen: BTreeSet<&str> = BTreeSet::new();
+    let mut frontier: Vec<&str> = vec![from];
+    while let Some(name) = frontier.pop() {
+        if !seen.insert(name) {
+            continue;
+        }
+        if set.contains(name) {
+            return true;
+        }
+        frontier.extend(pipeline.consumers(name).iter().map(|c| c.name.as_str()));
+    }
+    false
+}
+
 /// The source time a document read of `dataset` reports: the snapshot's
 /// provenance entry for the dataset, parsed. `None` when the answer names
 /// no time or one that does not parse; such a source shows no time.
@@ -330,8 +348,9 @@ impl CalibrationTile {
     /// The push itself submits no run; the next publication or `r` runs.
     /// A run still out when a stage went stale is forgotten (its tag
     /// dropped), since its answer was computed over the old definition and
-    /// would repaint the stale card as current. So is a seed whose stage
-    /// went stale, and a publish out while any stage did (its rows were
+    /// would repaint the stale card as current. So is a seed when its
+    /// stage or any stage downstream of it went stale (its answer reports
+    /// all of them), and a publish out while any stage did (its rows were
     /// rasterized over the old definition): the flight ends here, under a
     /// status notice naming it, so the trader learns at the push rather
     /// than waiting on an answer that will be dropped.
@@ -373,12 +392,14 @@ impl CalibrationTile {
             // publication or `r` runs over the new definition.
             if !found.stale.is_empty() {
                 self.last_run_tag = None;
-                // The user lane too: a seed of a stage that changed, or a
-                // publish of anything, answers for the old definition.
+                // The user lane too: a seed answers for its stage and
+                // every stage downstream of it, so one of those going
+                // stale makes its answer the old definition's; a publish
+                // of anything does.
                 let seed_stale = self
                     .seeding
                     .as_ref()
-                    .is_some_and(|s| found.stale.contains(&s.stage));
+                    .is_some_and(|s| reaches(&new, &s.stage, &found.stale));
                 if seed_stale {
                     self.seeding = None;
                     self.last_user_tag = None;

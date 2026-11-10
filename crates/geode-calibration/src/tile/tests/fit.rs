@@ -1113,6 +1113,29 @@ fn noisier_repo_fit() -> CalibrationConfig {
     config
 }
 
+/// The builtin with box_fit's `process_noise` changed (the second such
+/// line; repo_fit's stands): box_fit, box_curve and publish go stale,
+/// repo_fit and repo_curve do not.
+fn noisier_box_fit_text() -> String {
+    let (head, tail) = BUILTIN_CALIBRATION
+        .split_once("[stages.box_fit]")
+        .expect("the box fit's table");
+    let tail = tail.replacen(
+        "process_noise     = 1.0e-4",
+        "process_noise     = 2.0e-4",
+        1,
+    );
+    let text = format!("{head}[stages.box_fit]{tail}");
+    assert_ne!(text, BUILTIN_CALIBRATION);
+    text
+}
+
+fn noisier_box_fit() -> CalibrationConfig {
+    let config = config_from(&noisier_box_fit_text());
+    assert!(config.diagnostics.is_empty(), "{:?}", config.diagnostics);
+    config
+}
+
 /// The builtin with repo_fit's knots cut to five (the first `knots` line
 /// is repo_fit's; box_fit keeps six).
 fn fewer_repo_knots() -> CalibrationConfig {
@@ -1813,4 +1836,96 @@ fn a_seed_answer_after_a_stale_config_push_is_dropped_with_a_notice(cx: &mut gpu
     h.press(&mut vcx, "p");
     assert!(h.confirm_text(&vcx).is_some(), "the flight is over");
     h.press(&mut vcx, "n");
+}
+
+/// A seed's answer reports its stage and everything downstream, so a
+/// push that stales a downstream stage through another branch (box_fit
+/// changes; `publish` reads both rasters) forgets a seed of repo_fit too:
+/// its late answer would otherwise clear `publish`'s mark with a result
+/// rasterized over the old box fit. A push staling nothing the seed
+/// reports leaves it in flight.
+#[gpui::test]
+fn a_seed_whose_downstream_went_stale_is_forgotten_too(cx: &mut gpui::TestAppContext) {
+    let (h, mut vcx) = open_spx(cx, Some("repo_fit"));
+    let run = h.load_fits(&mut vcx, "SPX");
+    // `publish` holds a result, so its mark is observable.
+    h.deliver(
+        &mut vcx,
+        Delivery::Calibration(run_outcome(KEY, run, vec![result("publish", "2 series")])),
+    );
+    h.press(&mut vcx, "enter");
+    h.press(&mut vcx, "l");
+    let draft = h.draft_params(&vcx, "repo_fit").expect("a draft");
+    h.requests();
+    h.press(&mut vcx, "s");
+    h.press(&mut vcx, "y");
+    let tag = seeds(&h.requests())[0].0;
+
+    h.set_config(&mut vcx, noisier_box_fit());
+    assert_eq!(h.card_tone(&vcx, "repo_fit"), Tone::Plain, "untouched");
+    assert_eq!(h.card_tone(&vcx, "box_fit"), Tone::Stale);
+    assert_eq!(h.card_tone(&vcx, "publish"), Tone::Stale);
+    assert_eq!(
+        h.notices(&vcx),
+        vec!["seed answered after the stage changed \u{2014} run again".to_string()]
+    );
+    h.deliver(
+        &mut vcx,
+        Delivery::Calibration(seed_outcome(
+            tag,
+            "repo_fit",
+            draft.clone(),
+            vec![
+                fit_result("repo_fit", "repo", 0.0101),
+                result("publish", "2 series again"),
+            ],
+        )),
+    );
+    assert_eq!(h.card_tone(&vcx, "publish"), Tone::Stale, "the mark stands");
+    assert_eq!(h.card_status(&vcx, "publish"), "09:30:15 \u{b7} 2 series");
+    assert_eq!(h.result_fit_level(&vcx, "repo_fit"), Some(0.01));
+    assert_eq!(h.draft_params(&vcx, "repo_fit"), Some(draft.clone()));
+
+    // A push staling nothing the seed's answer reports (a new stage with
+    // no consumer; every builtin stage feeds `publish`): the seed stays in
+    // flight and its answer lands.
+    h.press(&mut vcx, "s");
+    h.press(&mut vcx, "y");
+    let tag = seeds(&h.requests())[0].0;
+    let with_check2 = config_from(&format!(
+        "{}\n[stages.check2]\npipeline = \"implied_forwards\"\nkind = \"check\"\n\
+         inputs = [\"parity\"]\ncheck = \"monotone_df\"\n",
+        noisier_box_fit_text()
+    ));
+    assert!(
+        with_check2.diagnostics.is_empty(),
+        "{:?}",
+        with_check2.diagnostics
+    );
+    h.set_config(&mut vcx, with_check2);
+    assert_eq!(h.counts(&vcx).as_deref(), Some("12 stages \u{b7} 2 fits"));
+    assert_eq!(h.card_status(&vcx, "check2"), "not run");
+    assert_eq!(h.card_tone(&vcx, "repo_fit"), Tone::Plain, "untouched");
+    assert_eq!(
+        h.card_tone(&vcx, "publish"),
+        Tone::Stale,
+        "still, from before"
+    );
+    h.press(&mut vcx, "s");
+    assert!(
+        h.notices(&vcx).contains(&"seed in flight".to_string()),
+        "{:?}",
+        h.notices(&vcx)
+    );
+    h.deliver(
+        &mut vcx,
+        Delivery::Calibration(seed_outcome(
+            tag,
+            "repo_fit",
+            draft,
+            vec![fit_result("repo_fit", "repo", 0.0101)],
+        )),
+    );
+    assert_eq!(h.result_fit_level(&vcx, "repo_fit"), Some(0.0101));
+    assert_eq!(h.draft_params(&vcx, "repo_fit"), None);
 }
