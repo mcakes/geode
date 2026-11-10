@@ -118,6 +118,7 @@ fn wheel(vcx: &mut VisualTestContext, at: Point<Pixels>, dx: f32, dy: f32, shift
 fn actions_menu() -> KeyContext {
     KeyContext::new(crate::KIND)
         .pair("mode", "menu")
+        .pair("view", "graph")
         .pair("popup", "actions")
         .tilelist()
 }

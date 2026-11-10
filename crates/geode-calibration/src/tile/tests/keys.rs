@@ -74,11 +74,15 @@ impl Harness {
 }
 
 fn normal() -> KeyContext {
-    KeyContext::new(crate::KIND).pair("mode", "normal")
+    KeyContext::new(crate::KIND)
+        .pair("mode", "normal")
+        .pair("view", "graph")
 }
 
 fn insert() -> KeyContext {
-    KeyContext::new(crate::KIND).pair("mode", "insert")
+    KeyContext::new(crate::KIND)
+        .pair("mode", "insert")
+        .pair("view", "graph")
 }
 
 /// `l` follows the first consumer in document order, `h` the first input,

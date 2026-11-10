@@ -85,7 +85,8 @@ model, menu rows and edits under `core/`.
   `Calibration`, accepts `underlying_ref`, launch table `{ underlying =
   "<u>" }`, `set_config` to store a config and tell every live tile), the
   tile's `TileContent` door (`follows()` is `true`), `ACTIONS` and the
-  `DEFAULT_KEYMAP` fragment.
+  `DEFAULT_KEYMAP` fragment: the graph's four tables and the fit view's
+  two, under `view == fit`.
 - `tile/`: the hosted entity and its tests. `mod.rs` holds the state,
   `dispatch`, the `:` line's routing and `Render`; `data.rs` the data flow
   (source reads, the request builder, runs, outcomes, the pipeline switch,
@@ -173,7 +174,11 @@ truncates.
 
 ## Keys
 
-Every action is bound in the fragment.
+Every action but `calibration::fit_open` is bound in the fragment; the
+palette and the `⋯` menu name that one, and `enter` on a fit stage reaches
+the fit view through the shell's `config::calibration`, which the focused
+tile is offered first. The graph's tables are below; the fit view's are
+under [Fit view keys](#fit-view-keys).
 
 | Key | Action |
 |---|---|
@@ -213,6 +218,34 @@ shell's dialog-filter rule: `escape`
 restores the filter in force when `/` was pressed; `enter` keeps the typed
 filter (an emptied field clears it) and lands the cursor on the first lit
 card in layout order, or leaves it when nothing matches.
+
+### Fit view keys
+
+The fit view's tables are bound under `view == fit`, which the context
+carries only while the view is up. The view itself is being built: until
+its `dispatch` arms land, these ids reach the tile and return `false`.
+
+| Key | Action |
+|---|---|
+| `escape` | `fit_close`: back to the graph |
+| `]`, `[` | `fit_next`, `fit_prev`: the next and previous fit stage |
+| `j` / `down`, `k` / `up` | `param_down`, `param_up`: the next and previous parameter |
+| `l` / `right`, `h` / `left` | `param_step_up`, `param_step_down`: step the parameter |
+| `shift+l`, `shift+h` | `param_step_up_10`, `param_step_down_10`: step it ten |
+| `i` | `param_type`: type a value |
+| `u` | `draft_undo`: undo the last draft edit |
+| `shift+r` | `draft_revert`: revert the draft |
+| `p` | `calibration::publish`, as on the graph |
+| `s` | `seed`: seed the filter |
+| `v` | `residuals`: toggle the residual pane |
+| `tab` | `fit_pane`: switch between the chart and the pane |
+| `.` | `calibration::menu`, as on the graph |
+
+Under `view == fit && mode == insert` (a typed value) `enter` is
+`calibration::commit` and `escape` `calibration::cancel`, the graph's
+verbs. `calibration::fit_open` (`Open fit view`) has no key: `enter` on a
+fit stage reaches the view through the shell's `config::calibration`, and
+the palette and the `⋯` menu name the action.
 
 ## Pointer
 
@@ -394,6 +427,8 @@ stays. The model is rebuilt once per push.
 
 - The key context does not opt into counts: the tile has no counted
   motion, and the stage jumps are `g N` chords, so a bare digit is nothing.
+  It always carries `view` (`graph`; `fit` in the fit view), so the fit
+  view's tables resolve only there.
 - The model is rebuilt when the pipeline, the results, the waiting
   sources, the cursor, the filter or the measured viewport change, never
   per frame; paint reads it and the strings prepared beside it (the card

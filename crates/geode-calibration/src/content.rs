@@ -28,8 +28,10 @@ use gpui::{App, Entity, SharedString, WeakEntity, Window};
 use crate::KIND;
 use crate::tile::{CalibrationTile, TITLE};
 
-/// Registered actions and their palette titles. Every one is bound in
-/// [`DEFAULT_KEYMAP`]; the palette lists them all.
+/// Registered actions and their palette titles. Every one but `fit_open`
+/// is bound in [`DEFAULT_KEYMAP`] (`enter` on a fit stage reaches the view
+/// through the shell's `config::calibration`, offered to the tile first);
+/// the palette lists them all.
 pub const ACTIONS: &[(&str, &str)] = &[
     ("calibration::cursor_left", "Cursor to an input"),
     ("calibration::cursor_right", "Cursor to a consumer"),
@@ -61,6 +63,24 @@ pub const ACTIONS: &[(&str, &str)] = &[
     ("calibration::disconnect", "Disconnect an input"),
     ("calibration::add", "Add a stage"),
     ("calibration::delete", "Delete stage"),
+    // The fit view: a `kalman_fit` stage's chart, its parameters and its
+    // draft, taking the tile over from the graph.
+    ("calibration::fit_open", "Open fit view"),
+    ("calibration::fit_close", "Back to graph"),
+    ("calibration::fit_next", "Next fit stage"),
+    ("calibration::fit_prev", "Previous fit stage"),
+    ("calibration::param_down", "Next parameter"),
+    ("calibration::param_up", "Previous parameter"),
+    ("calibration::param_step_up", "Step parameter up"),
+    ("calibration::param_step_down", "Step parameter down"),
+    ("calibration::param_step_up_10", "Step parameter up ten"),
+    ("calibration::param_step_down_10", "Step parameter down ten"),
+    ("calibration::param_type", "Type a value"),
+    ("calibration::draft_undo", "Undo draft edit"),
+    ("calibration::draft_revert", "Revert draft"),
+    ("calibration::seed", "Seed the filter"),
+    ("calibration::residuals", "Toggle residual pane"),
+    ("calibration::fit_pane", "Switch chart and pane"),
 ];
 
 /// Bindings scoped to the factory's `calibration` context. Fragment
@@ -139,6 +159,42 @@ context = "calibration && mode == menu && popup == actions"
 # the shared steps move it, `enter` applies and `escape` discards.
 [[bindings]]
 context = "calibration && mode == menu && popup == list"
+[bindings.keys]
+"enter" = "calibration::commit"
+"escape" = "calibration::cancel"
+
+# The fit view: the tile's context says `view == fit` only while it is
+# up, so these never resolve on the graph. `j`/`k` walk the parameters,
+# `h`/`l` step the one under the cursor (shift steps ten), `[`/`]` move
+# between the pipeline's fit stages, and `escape` is the way back.
+[[bindings]]
+context = "calibration && view == fit && mode == normal"
+[bindings.keys]
+"escape" = "calibration::fit_close"
+"]" = "calibration::fit_next"
+"[" = "calibration::fit_prev"
+"j" = "calibration::param_down"
+"down" = "calibration::param_down"
+"k" = "calibration::param_up"
+"up" = "calibration::param_up"
+"l" = "calibration::param_step_up"
+"right" = "calibration::param_step_up"
+"h" = "calibration::param_step_down"
+"left" = "calibration::param_step_down"
+"shift+l" = "calibration::param_step_up_10"
+"shift+h" = "calibration::param_step_down_10"
+"i" = "calibration::param_type"
+"u" = "calibration::draft_undo"
+"shift+r" = "calibration::draft_revert"
+"p" = "calibration::publish"
+"s" = "calibration::seed"
+"v" = "calibration::residuals"
+"tab" = "calibration::fit_pane"
+"." = "calibration::menu"
+
+# A typed value in the fit view: a field, so only these keys are claimed.
+[[bindings]]
+context = "calibration && view == fit && mode == insert"
 [bindings.keys]
 "enter" = "calibration::commit"
 "escape" = "calibration::cancel"
@@ -442,7 +498,23 @@ mod tests {
         assert!(diags.is_empty(), "{diags:?}");
         let ids: Vec<&str> = ACTIONS.iter().map(|(id, _)| *id).collect();
         let bindings = doc.table["bindings"].as_array().unwrap();
-        assert_eq!(bindings.len(), 4, "normal, insert, action menu and chooser");
+        assert_eq!(
+            bindings.len(),
+            6,
+            "graph: normal, insert, action menu and chooser; fit view: normal and insert"
+        );
+        let contexts: Vec<&str> = bindings
+            .iter()
+            .map(|b| b["context"].as_str().unwrap())
+            .collect();
+        assert!(
+            contexts.contains(&"calibration && view == fit && mode == normal"),
+            "{contexts:?}"
+        );
+        assert!(
+            contexts.contains(&"calibration && view == fit && mode == insert"),
+            "{contexts:?}"
+        );
         let mut bound = 0;
         for b in bindings {
             for (key, action) in b["keys"].as_table().unwrap() {
@@ -457,9 +529,34 @@ mod tests {
                 bound += 1;
             }
         }
-        assert_eq!(bound, 38);
-        // Every registered action has a key somewhere in the fragment.
-        for id in &ids {
+        assert_eq!(bound, 61, "38 graph bindings, 23 fit view bindings");
+        // The fit view's actions are all registered.
+        for verb in [
+            "fit_open",
+            "fit_close",
+            "fit_next",
+            "fit_prev",
+            "param_down",
+            "param_up",
+            "param_step_up",
+            "param_step_down",
+            "param_step_up_10",
+            "param_step_down_10",
+            "param_type",
+            "draft_undo",
+            "draft_revert",
+            "seed",
+            "residuals",
+            "fit_pane",
+        ] {
+            let id = format!("calibration::{verb}");
+            assert!(ids.contains(&id.as_str()), "{id} is not registered");
+        }
+        // Every registered action has a key somewhere in the fragment, but
+        // `fit_open`: `enter` on a fit stage reaches the view through the
+        // shell's `config::calibration`, which the tile is offered first,
+        // and the palette and the `⋯` menu name the action itself.
+        for id in ids.iter().filter(|id| **id != "calibration::fit_open") {
             assert!(
                 DEFAULT_KEYMAP.contains(&format!("\"{id}\"")),
                 "{id} has no default key"

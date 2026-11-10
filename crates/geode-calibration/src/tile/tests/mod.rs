@@ -96,8 +96,23 @@ fn the_key_context_is_calibration_in_normal_mode(cx: &mut gpui::TestAppContext) 
     );
     assert_eq!(
         h.key_context(&vcx),
-        KeyContext::new(crate::KIND).pair("mode", "normal")
+        KeyContext::new(crate::KIND)
+            .pair("mode", "normal")
+            .pair("view", "graph")
     );
+}
+
+/// The context always says which view holds the tile, so the fit view's
+/// tables (`view == fit`) and the graph's resolve apart: a fresh tile is
+/// on the graph.
+#[gpui::test]
+fn the_key_context_carries_the_view(cx: &mut gpui::TestAppContext) {
+    let (h, vcx) = open_with(
+        cx,
+        Some(builtin_config()),
+        Some(restored(Some("SPX"), None, None)),
+    );
+    assert_eq!(h.key_context(&vcx).get("view"), Some("graph"));
 }
 
 /// A config finding is a header notice; `escape` reaches

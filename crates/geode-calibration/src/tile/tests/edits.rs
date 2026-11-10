@@ -26,16 +26,21 @@ fn open_spx(
 }
 
 fn normal() -> KeyContext {
-    KeyContext::new(crate::KIND).pair("mode", "normal")
+    KeyContext::new(crate::KIND)
+        .pair("mode", "normal")
+        .pair("view", "graph")
 }
 
 fn insert() -> KeyContext {
-    KeyContext::new(crate::KIND).pair("mode", "insert")
+    KeyContext::new(crate::KIND)
+        .pair("mode", "insert")
+        .pair("view", "graph")
 }
 
 fn list() -> KeyContext {
     KeyContext::new(crate::KIND)
         .pair("mode", "menu")
+        .pair("view", "graph")
         .pair("popup", "list")
         .tilelist()
 }

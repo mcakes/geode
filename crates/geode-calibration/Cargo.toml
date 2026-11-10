@@ -10,12 +10,13 @@ bench = false
 
 # Shared vocabulary (the pipeline document, link groups, calibration
 # requests and outcomes) lives in geode-core; geode-shell supplies hosting,
-# geode-tile the shared header and notices, and DataHandle is the module's
-# interface to geode-data.
+# geode-tile the shared header and notices, geode-chart the fit view's xy
+# painting, and DataHandle is the module's interface to geode-data.
 [dependencies]
 # The instant an upload landed (`Utc::now`); every displayed time still
 # goes through `geode_core::clock::Clock`.
 chrono = "0.4.42"
+geode-chart.workspace = true
 geode-core.workspace = true
 geode-shell.workspace = true
 geode-tile.workspace = true

@@ -528,12 +528,16 @@ impl CalibrationTile {
     }
 
     /// No `.counts()`: the tile has no counted motion, and the stage
-    /// jumps are `g N` chords, so a bare digit is nothing here. With the
-    /// menu up, `popup == actions` names it; with a picker list up,
-    /// `popup == list`; either way `tilelist` lets the shell's shared
+    /// jumps are `g N` chords, so a bare digit is nothing here. `view`
+    /// says which view holds the tile (`graph`, or `fit` once the fit
+    /// view takes it over), so the fit view's tables resolve only there.
+    /// With the menu up, `popup == actions` names it; with a picker list
+    /// up, `popup == list`; either way `tilelist` lets the shell's shared
     /// `j`/`k` and arrows step it.
     pub fn key_context(&self) -> KeyContext {
-        let ctx = KeyContext::new(crate::KIND).pair("mode", self.mode());
+        let ctx = KeyContext::new(crate::KIND)
+            .pair("mode", self.mode())
+            .pair("view", "graph");
         if self.menu.is_some() {
             ctx.pair("popup", "actions").tilelist()
         } else if self.picker_list_up() {
