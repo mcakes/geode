@@ -44475,11 +44475,125 @@ run_mutation "calibration fit paint: a chip press steps its own row" \
 run_mutation "calibration pointer: a double press on a fit card opens the view" \
   crates/geode-calibration/src/tile/pointer.rs \
   '        if self.cursor_opens_fit() {
-            if let Err(reason) = self.open_fit(stage, window, cx) {' \
+            // The key'"'"'s own route: the menu, the picker and a question' \
   '        if false {
-            if let Err(reason) = self.open_fit(stage, window, cx) {' \
+            // The key'"'"'s own route: the menu, the picker and a question' \
   geode-calibration \
   double_clicking_a_fit_card_opens_the_view
+
+# A graph editor verb reaching the open fit view by the palette opens a
+# picker or moves a cursor the view does not paint; the guard refuses it.
+# Without it `connect` leaves the tile in a picker nobody can see.
+run_mutation "calibration fit: graph verbs are refused in the view" \
+  crates/geode-calibration/src/tile/mod.rs \
+  '        if self.fit_view().is_some() && is_graph_verb(verb) {' \
+  '        if false && is_graph_verb(verb) {' \
+  geode-calibration \
+  graph_verbs_from_the_palette_are_refused_in_the_fit_view
+
+# `u` with no draft brings back the draft `shift+r` dropped; forgetting it
+# makes a revert one key from a lost set of edits.
+run_mutation "calibration fit: u restores a reverted draft" \
+  crates/geode-calibration/src/tile/fit.rs \
+  '            let Some(reverted) = v.last_revert.take() else {' \
+  '            let Some(reverted) = v.last_revert.take().filter(|_| false) else {' \
+  geode-calibration \
+  u_after_shift_r_restores_the_reverted_draft
+
+# A seed answer drops the draft only while it still holds the seeded
+# values; dropping it whatever it holds loses the edits made after `y`.
+run_mutation "calibration fit: a seed answer keeps a moved draft" \
+  crates/geode-calibration/src/tile/fit.rs \
+  '            if self.draft_matches(stage, params) {
+                self.drop_draft();
+            }' \
+  '            if true {
+                self.drop_draft();
+            }' \
+  geode-calibration \
+  a_draft_moved_after_y_survives_the_seed_answer
+
+# `y` on a seed checks the draft before the view: a view closed under the
+# question answers `draft changed — press s again`, as publish does, and
+# not `open a fit stage first`.
+run_mutation "calibration fit: a seed's y names the draft first" \
+  crates/geode-calibration/src/tile/verbs.rs \
+  '        if !self.draft_matches(&stage, &params) {
+            self.refuse(SEED_DRAFT_CHANGED, cx);
+            return;' \
+  '        if false {
+            self.refuse(SEED_DRAFT_CHANGED, cx);
+            return;' \
+  geode-calibration \
+  y_is_refused_when_the_draft_changed_since_the_prompt
+
+# An evaluation out for the view's stage when a push stales it was
+# computed over the old definition; keeping its tag paints that curve
+# beside a card that says stale.
+run_mutation "calibration fit: a stale stage forgets its evaluation" \
+  crates/geode-calibration/src/tile/fit.rs \
+  '        if stale.contains(&stage) {
+            self.evaluate_tag = None;' \
+  '        if false {
+            self.evaluate_tag = None;' \
+  geode-calibration \
+  a_config_push_keeps_the_view_while_the_stage_keeps_its_knots
+
+# A push that drops the view's draft withdraws a question armed about it;
+# leaving it lets `y` land on a prompt about parameters that are gone.
+run_mutation "calibration fit: a dropped draft withdraws its question" \
+  crates/geode-calibration/src/tile/fit.rs \
+  '        if about_draft {' \
+  '        if false && about_draft {' \
+  geode-calibration \
+  a_push_that_drops_the_draft_withdraws_its_question
+
+# The residuals read the stage's series in the points, as the points slot
+# does; gating them on any points paints an empty residual strip under
+# its label when the points lack the series.
+run_mutation "calibration fit: residuals need the stage's series" \
+  crates/geode-calibration/src/core/fitmodel.rs \
+  '    if let (Some((points, _)), Some(filter)) = (series_points, input.filter) {' \
+  '    if let (Some(points), Some(filter)) = (input.points, input.filter) {' \
+  geode-calibration \
+  a_missing_prod_curve_drops_its_slot_and_the_legend_says_so
+
+# `j`/`k` scroll the pane's cursor row into view; without it a short
+# tile hides the parameter the keys address.
+run_mutation "calibration fit paint: the pane scrolls to the cursor row" \
+  crates/geode-calibration/src/tile/fit.rs \
+  '            // The parameters lead the pane, so a parameter'"'"'s index is its
+            // row'"'"'s.
+            v.pane_scroll.scroll_to_item(next);' \
+  '            let _ = next;' \
+  geode-calibration \
+  the_pane_scrolls_the_cursor_row_into_view_in_a_short_tile
+
+# The shell offers `config::calibration` to the focused calibration tile
+# before it opens anything; a tile that took it has opened its fit view,
+# and the shell must stop there. Ignoring the answer opens the dialog over
+# the view the tile just opened.
+run_mutation "shell: a calibration tile that takes the action opens no dialog" \
+  crates/geode-shell/src/shell/input.rs \
+  '            if taken {
+                return;
+            }' \
+  '            if false {
+                return;
+            }' \
+  geode-shell \
+  config_calibration_is_offered_to_the_focused_tile_first
+
+# The tile's key context names its view, so the graph's and the fit
+# view's tables stay disjoint; a context that always says graph resolves
+# the graph's keys in the open view (`escape` would not close it, `l`
+# would walk the graph).
+run_mutation "calibration tile: the key context names the open view" \
+  crates/geode-calibration/src/tile/mod.rs \
+  '            .pair("view", view);' \
+  '            .pair("view", "graph");' \
+  geode-calibration \
+  enter_on_a_fit_stage_opens_the_view_and_esc_returns_to_its_card
 
 if [[ -n "$changed_ref" ]]; then
   echo "skipped $skipped entries whose files are unchanged since $changed_ref"
