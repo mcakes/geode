@@ -37,6 +37,33 @@ fn config_calibration_is_offered_to_the_focused_tile_first(cx: &mut gpui::TestAp
     );
 }
 
+/// Only a tile showing a calibration object is offered the action: a tile
+/// that shows none (a foreign kind, which would treat the id as unknown
+/// and might close its own editor in passing) is never dispatched to, even
+/// one that would claim it, and the dialog opens on Browse as before.
+#[gpui::test]
+fn config_calibration_is_not_offered_to_a_tile_showing_no_calibration_object(
+    cx: &mut gpui::TestAppContext,
+) {
+    let mut rec = recorder_showing(None);
+    rec.claims = &["config::calibration"];
+    let log = rec.log.clone();
+    let (shell, cx) =
+        dialog_test_shell_over_a_tile(cx, calibration_services(rec), "config::calibration");
+    assert!(
+        !log.borrow().iter().any(|r| matches!(
+            r,
+            Recorded::Dispatch(_, action, _) if action.0 == "config::calibration"
+        )),
+        "the tile was not offered the action: {:?}",
+        log.borrow()
+    );
+    assert_eq!(
+        dialog_state(&shell, &cx, |s| (s.domain, s.stage.clone())),
+        (Domain::Calibration, Stage::Browse)
+    );
+}
+
 /// The demo schema: the datasets the builtin pipeline's sources read and
 /// its publish stage writes are document datasets here.
 const DEMO_DATASETS: &str = include_str!("../../../../../examples/demo-config/datasets.toml");

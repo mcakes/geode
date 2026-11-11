@@ -475,16 +475,25 @@ impl ShellView {
         } else if action.0 == "config::vol_views" {
             objectdialog::render::open(self, objectdialog::Domain::VolViews, window, cx);
         } else if action.0 == "config::calibration" {
-            // The focused tile sees the action first: a calibration tile
-            // whose cursor is on a stage with a view of its own (a
-            // `kalman_fit`'s fit view) opens that instead of the dialog and
-            // says so by taking the action. The shell cannot tell such a
-            // stage from one the dialog edits, so the tile has to be asked;
-            // one that answers `false` gets the dialog as before. Not under
-            // an open page, which hides every tile: a hidden tile must not
-            // change views unseen.
+            // What the focused tile shows, if it is a calibration tile:
+            // the stage under its cursor, or a new stage it proposes.
             let focused = self.workspace(cx).focused_tile();
-            let taken = self.page.as_ref().is_none_or(|p| !p.open)
+            let shown = focused
+                .and_then(|t| self.occupants.get(&t))
+                .and_then(|o| o.content.config_object(cx))
+                .filter(|object| object.doc == geode_core::calibration::CALIBRATION_DOC);
+            // A calibration tile sees the action first: one whose cursor
+            // is on a stage with a view of its own (a `kalman_fit`'s fit
+            // view) opens that instead of the dialog and says so by taking
+            // the action. The shell cannot tell such a stage from one the
+            // dialog edits, so the tile has to be asked; one that answers
+            // `false` gets the dialog as before. Only a tile showing a
+            // calibration object is asked: any other tile's dispatch would
+            // treat the id as foreign and may close its own editor or
+            // notices in passing. Not under an open page, which hides
+            // every tile: a hidden tile must not change views unseen.
+            let taken = shown.is_some()
+                && self.page.as_ref().is_none_or(|p| !p.open)
                 && focused
                     .and_then(|t| self.occupants.get(&t))
                     .is_some_and(|o| o.content.dispatch(action, count, window, cx));
@@ -495,10 +504,6 @@ impl ShellView {
             // that stage's Edit screen; over one proposing a new stage (its
             // `a`, a seeded object), at the new stage's Edit screen on a
             // draft from the seed; otherwise browse the stages.
-            let shown = focused
-                .and_then(|t| self.occupants.get(&t))
-                .and_then(|o| o.content.config_object(cx))
-                .filter(|object| object.doc == geode_core::calibration::CALIBRATION_DOC);
             match shown {
                 Some(ConfigObject {
                     name,
