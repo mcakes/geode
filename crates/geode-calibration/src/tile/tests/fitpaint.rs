@@ -366,3 +366,61 @@ fn double_clicking_a_fit_card_opens_the_view(cx: &mut gpui::TestAppContext) {
             .pair("view", "graph")
     );
 }
+
+/// A tile too short for the pane's rows scrolls the pane: `j` to the last
+/// parameter brings its row inside the pane's painted bounds, and `k`
+/// back to the first brings that one back.
+#[gpui::test]
+fn the_pane_scrolls_the_cursor_row_into_view_in_a_short_tile(cx: &mut gpui::TestAppContext) {
+    let (h, mut vcx) = open_fit_view(cx);
+    vcx.simulate_resize(size(px(1200.0), px(160.0)));
+    h.draw(&mut vcx);
+    vcx.run_until_parked();
+    h.draw(&mut vcx);
+    let pane = bounds_of(&mut vcx, "calibration-fit-pane-7").expect("the pane");
+    let last = bounds_of(&mut vcx, "calibration-param-7-5.00").expect("the last row");
+    assert!(
+        last.bottom() > pane.bottom(),
+        "fixture: the last row starts out below the pane: {last:?} in {pane:?}"
+    );
+    for _ in 0..5 {
+        h.press(&mut vcx, "j");
+    }
+    assert_eq!(h.fit_cursor(&vcx), Some(5));
+    h.draw(&mut vcx);
+    let pane = bounds_of(&mut vcx, "calibration-fit-pane-7").expect("the pane");
+    let last = bounds_of(&mut vcx, "calibration-param-7-5.00").expect("the last row");
+    assert!(
+        last.top() >= pane.top() && last.bottom() <= pane.bottom(),
+        "the cursor's row is in view: {last:?} in {pane:?}"
+    );
+    for _ in 0..5 {
+        h.press(&mut vcx, "k");
+    }
+    h.draw(&mut vcx);
+    let pane = bounds_of(&mut vcx, "calibration-fit-pane-7").expect("the pane");
+    let first = bounds_of(&mut vcx, "calibration-param-7-0.25").expect("the first row");
+    assert!(
+        first.top() >= pane.top() && first.bottom() <= pane.bottom(),
+        "back at the top: {first:?} in {pane:?}"
+    );
+}
+
+/// A double press on a fit card takes the key's route: a picker up over
+/// the graph closes before the view opens, so the view is not left under
+/// a list it does not paint.
+#[gpui::test]
+fn double_clicking_a_fit_card_closes_an_open_picker(cx: &mut gpui::TestAppContext) {
+    let (h, mut vcx) = open_spx(cx, Some("publish"));
+    h.load_fits(&mut vcx, "SPX");
+    h.press(&mut vcx, "x");
+    assert_eq!(
+        h.key_context(&vcx).get("mode"),
+        Some("menu"),
+        "fixture: the disconnect picker is up"
+    );
+    let card = centre_of(&mut vcx, "calibration-card-7-repo_fit");
+    click(&mut vcx, card, 2);
+    assert_eq!(h.fit_stage(&vcx).as_deref(), Some("repo_fit"));
+    assert_eq!(h.key_context(&vcx), fit(), "the picker closed");
+}

@@ -344,15 +344,17 @@ impl CalibrationTile {
 
     /// The pane: a parameter row per knot, the hairline, the stats. Its
     /// left edge is a hairline, the ring when it is the focused side of a
-    /// wide body. The chips' pointer states are derived once per paint,
-    /// not per row.
+    /// wide body. It scrolls when the tile is too short for its rows, on
+    /// the view's handle, which a cursor move points at the cursor's row
+    /// (`FitView::pane_scroll`). The chips' pointer states are derived
+    /// once per paint, not per row.
     fn render_fit_pane(
         &self,
         tile: &Entity<Self>,
         v: &FitView,
         focused: bool,
         theme: &Theme,
-    ) -> Div {
+    ) -> gpui::Stateful<Div> {
         let id = self.id.0;
         let chip_states = control::paint(
             theme,
@@ -363,11 +365,17 @@ impl CalibrationTile {
         let cursor = v.cursor;
         let steppable = v.rows.steppable;
         v_flex()
+            .id(ElementId::NamedInteger(
+                SharedString::new_static("calibration-fit-pane"),
+                id,
+            ))
             .flex_none()
             .w(rems(PANE_W_REM))
             .h_full()
             .min_h_0()
-            .overflow_hidden()
+            .overflow_x_hidden()
+            .overflow_y_scroll()
+            .track_scroll(&v.pane_scroll)
             .py_1()
             .border_l_1()
             .border_color(if focused { theme.ring } else { theme.border })

@@ -76,6 +76,21 @@ pub const TITLE: &str = "Calibration";
 pub const NO_PIPELINE: &str = "no pipeline";
 
 /// The session keys.
+/// A graph editor verb reaching the open fit view (the palette).
+pub const BACK_TO_GRAPH: &str = "back to the graph first";
+
+/// The graph's editor verbs, by their id's tail: the cursor's walks and
+/// jumps, the filter, the layout, a run from the cursor and the edits.
+/// The fit view refuses them (`BACK_TO_GRAPH`); a whole-pipeline run, a
+/// publish, the menu and the seed are the view's too.
+fn is_graph_verb(verb: &str) -> bool {
+    matches!(
+        verb,
+        "connect" | "disconnect" | "add" | "delete" | "relayout" | "filter" | "run_from"
+    ) || verb.starts_with("cursor_")
+        || verb.starts_with("jump_")
+}
+
 const UNDERLYING_KEY: &str = "underlying";
 const PIPELINE_KEY: &str = "pipeline";
 const CURSOR_KEY: &str = "cursor";
@@ -660,17 +675,7 @@ impl CalibrationTile {
             }
             #[cfg(test)]
             self.dispatch_log.push(action.clone());
-            let cursor = self.cursor.clone().unwrap_or_default();
-            self.close_menu(cx);
-            self.close_picker(window, cx);
-            confirm::cancel(self, window, cx);
-            return match self.open_fit(&cursor, window, cx) {
-                Ok(()) => true,
-                Err(reason) => {
-                    self.refuse(reason, cx);
-                    false
-                }
-            };
+            return self.open_fit_at_cursor(window, cx);
         }
         let list_up = self.menu.is_some() || self.picker_list_up();
         let verb = match action.0.as_str() {
@@ -699,6 +704,15 @@ impl CalibrationTile {
         };
         #[cfg(test)]
         self.dispatch_log.push(action.clone());
+        // The graph's editor verbs reach the fit view only by the palette
+        // (the view's keys are its own): each acts on the graph, whose
+        // picker and cursor the view does not paint, so it is refused
+        // rather than left working out of sight.
+        if self.fit_view().is_some() && is_graph_verb(verb) {
+            self.verb_notice = Some(Notice::status(BACK_TO_GRAPH));
+            cx.notify();
+            return true;
+        }
         if !matches!(
             verb,
             "menu" | "menu_pick" | "cancel" | "list_down" | "list_up"

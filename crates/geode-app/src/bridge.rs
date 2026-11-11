@@ -9013,6 +9013,13 @@ h = 480.0
             geode_calibration::content::DEFAULT_STALE_AFTER,
             "fixture: the factory's own default"
         );
+        // The calibration tile's default is the blotter's: the threshold
+        // is the one shared by every feed-reading tile, and the two
+        // constants live in crates that do not depend on each other.
+        assert_eq!(
+            geode_calibration::content::DEFAULT_STALE_AFTER,
+            geode_blotter::tile::DEFAULT_STALE_AFTER
+        );
         let app = app_of(window, cx);
         cx.update(|cx| attach(&bridge, &app, cx));
         let shell = window.root(&mut vcx).unwrap().read_with(&vcx, |root, _| {

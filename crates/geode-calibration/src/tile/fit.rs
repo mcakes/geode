@@ -38,7 +38,7 @@
 //! one underlying's parameters are not another's. A dropped draft takes
 //! its answer with it: `deliver_evaluate` paints only for a present draft.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::rc::Rc;
 use std::sync::Arc;
 
@@ -48,15 +48,17 @@ use geode_core::calibration::{
     StageName, StagePayload, StageStatus, TermPoints,
 };
 use geode_core::document::DocumentRows;
+use geode_tile::confirm;
 use geode_tile::notice::Notice;
 use gpui::{
-    AnyWindowHandle, App, AppContext as _, Context, Entity, Focusable as _, Hsla, SharedString,
-    Window,
+    AnyWindowHandle, App, AppContext as _, Context, Entity, Focusable as _, Hsla, ScrollHandle,
+    SharedString, Window,
 };
 use gpui_component::input::{InputEvent, InputState};
 
 use super::data::QUEUE_FULL;
 use super::fitpaint::PaneRows;
+use super::verbs::Pending;
 use super::{CalibrationTile, TITLE};
 use crate::core::fit::{Draft, fit_stages, format_rate, next_fit, parse_value};
 use crate::core::fitmodel::{FitInput, ParamRow, chart, legend, rows};
@@ -121,6 +123,10 @@ pub(crate) struct FitView {
     /// The stage's parameters as edited; `None` while the view shows the
     /// filter's own.
     pub draft: Option<Draft>,
+    /// The draft `shift+r` dropped, which `u` with no draft brings back:
+    /// a revert is one key from a lost hour of edits, so it is undoable.
+    /// Gone with any new edit, and with the view (a close, a flip).
+    pub last_revert: Option<Draft>,
     /// The engine's evaluation of the draft: the dashed curve. Kept until
     /// the next answer lands, so a held key never flickers.
     pub draft_fit: Option<Fit>,
@@ -141,6 +147,9 @@ pub(crate) struct FitView {
     /// The pane's rows and their element names, brought up to the fit
     /// version on the first render after it moved (`fitpaint`).
     pub rows: PaneRows,
+    /// The pane's scroll: a cursor move scrolls its row into view, so a
+    /// short tile never hides the parameter the keys address.
+    pub pane_scroll: ScrollHandle,
 }
 
 /// The chart's legend: each visible slot's label in its color, then the
@@ -290,6 +299,29 @@ impl CalibrationTile {
             })
     }
 
+    /// The view opened on the cursor's stage, as the shell's
+    /// `config::calibration` and a double press on a fit card both end:
+    /// the menu, the picker and an armed question close first (each is
+    /// about the graph the view replaces). `false`, under the refusal,
+    /// when the view could not open.
+    pub(super) fn open_fit_at_cursor(
+        &mut self,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        let cursor = self.cursor.clone().unwrap_or_default();
+        self.close_menu(cx);
+        self.close_picker(window, cx);
+        confirm::cancel(self, window, cx);
+        match self.open_fit(&cursor, window, cx) {
+            Ok(()) => true,
+            Err(reason) => {
+                self.refuse(reason, cx);
+                false
+            }
+        }
+    }
+
     /// Open the view on `stage`, a `kalman_fit` of the live pipeline
     /// (`Err` naming the stage or `no pipeline` otherwise). The filter
     /// field and a typed value close first; a draft parked for the stage
@@ -341,6 +373,7 @@ impl CalibrationTile {
             residuals: residuals.unwrap_or(kept_residuals),
             focus,
             draft,
+            last_revert: None,
             draft_fit: None,
             typing: None,
             evaluate_due: false,
@@ -348,6 +381,7 @@ impl CalibrationTile {
             chart_selector: format!("calibration-fit-{}-{stage}", self.id.0).into(),
             hue,
             rows: PaneRows::default(),
+            pane_scroll: ScrollHandle::new(),
         }));
         self.set_cursor(Some(stage.to_string()), cx);
         self.refresh_title();
@@ -428,19 +462,27 @@ impl CalibrationTile {
     pub(super) fn drop_draft(&mut self) {
         if let Some(v) = self.fit_view_mut() {
             v.draft = None;
+            v.last_revert = None;
             v.draft_fit = None;
             v.evaluate_due = false;
         }
         self.touch_fit();
     }
 
-    /// The draft of `stage` goes wherever it is: the open view's when the
-    /// view is on the stage (`drop_draft`), else the parked one. A seed's
-    /// answer: the filter holds the draft's values now.
-    pub(super) fn drop_draft_of(&mut self, stage: &str) {
+    /// The draft of `stage` goes wherever it is — the open view's when the
+    /// view is on the stage (`drop_draft`), else the parked one — while it
+    /// still holds `params`. A seed's answer: the filter holds `params`
+    /// now, and a draft moved since `y` is the trader's newer edit, kept.
+    pub(super) fn drop_draft_at(&mut self, stage: &str, params: &[f64]) {
         if self.fit_view().is_some_and(|v| v.stage == stage) {
-            self.drop_draft();
-        } else {
+            if self.draft_matches(stage, params) {
+                self.drop_draft();
+            }
+        } else if self
+            .drafts
+            .get(stage)
+            .is_some_and(|parked| !parked.differs_from(params))
+        {
             self.drafts.remove(stage);
         }
     }
@@ -550,8 +592,18 @@ impl CalibrationTile {
     /// no longer a fit of as many knots is dropped (its parameters name
     /// knots that are gone), and the view stays open only while its stage
     /// survives with the knot count it opened on; otherwise it closes,
-    /// its draft with it, under a status notice.
-    pub(super) fn reconcile_fit(&mut self, new: &Pipeline, cx: &mut Context<Self>) {
+    /// its draft with it, under a status notice. A question armed about
+    /// the draft it drops is withdrawn, so `y` cannot land on a prompt
+    /// about parameters that are gone. A view whose stage went `stale`
+    /// but kept its knots stays, and the evaluation out for it is
+    /// forgotten: its answer was computed over the old definition and
+    /// must not paint over a card that says stale.
+    pub(super) fn reconcile_fit(
+        &mut self,
+        new: &Pipeline,
+        stale: &BTreeSet<StageName>,
+        cx: &mut Context<Self>,
+    ) {
         self.drafts
             .retain(|stage, d| knots_of(new, stage) == Some(d.params.len()));
         let Some((stage, draft_len)) = self
@@ -567,6 +619,7 @@ impl CalibrationTile {
             .and_then(|p| knots_of(p, &stage));
         let survives = knots.is_some() && before.is_none_or(|b| Some(b) == knots);
         if !survives {
+            self.withdraw_draft_question(&stage, cx);
             self.drop_draft();
             self.close_fit(cx);
             self.verb_notice = Some(Notice::status(format!(
@@ -575,9 +628,29 @@ impl CalibrationTile {
             return;
         }
         if draft_len.is_some_and(|n| Some(n) != knots) {
+            self.withdraw_draft_question(&stage, cx);
             self.drop_draft();
         }
+        if stale.contains(&stage) {
+            self.evaluate_tag = None;
+        }
         self.touch_fit();
+    }
+
+    /// An armed publish from the draft of `stage`, or seed of it,
+    /// withdrawn: the draft it captured is being dropped.
+    fn withdraw_draft_question(&mut self, stage: &str, cx: &mut Context<Self>) {
+        let about_draft = self.confirm.as_ref().is_some_and(|c| match c.payload() {
+            Pending::Seed { stage: s, .. } => s == stage,
+            Pending::Publish {
+                source: PublishSource::Draft { stage: s, .. },
+                ..
+            } => s == stage,
+            _ => false,
+        });
+        if about_draft {
+            let _ = confirm::withdraw(self, cx);
+        }
     }
 
     /// The filter's curve for `stage`: its last result's `Fit` payload.
@@ -626,6 +699,9 @@ impl CalibrationTile {
         let next = (v.cursor as i64 + delta).clamp(0, count as i64 - 1) as usize;
         if next != v.cursor {
             v.cursor = next;
+            // The parameters lead the pane, so a parameter's index is its
+            // row's.
+            v.pane_scroll.scroll_to_item(next);
             cx.notify();
         }
     }
@@ -643,6 +719,7 @@ impl CalibrationTile {
         let next = index.min(count - 1);
         if next != v.cursor {
             v.cursor = next;
+            v.pane_scroll.scroll_to_item(next);
             cx.notify();
         }
     }
@@ -666,15 +743,29 @@ impl CalibrationTile {
         if !draft.step(v.cursor, steps) {
             return;
         }
+        v.last_revert = None;
         self.bind_drafts();
         self.after_edit(cx);
     }
 
-    /// `u`: the latest edit walked back, then evaluated.
+    /// `u`: the latest edit walked back, then evaluated; with no draft,
+    /// the one `shift+r` dropped comes back, undo stack and all, and is
+    /// evaluated.
     fn fit_undo(&mut self, cx: &mut Context<Self>) {
         let Some(v) = self.fit_view_mut() else {
             return;
         };
+        if v.draft.is_none() {
+            let Some(reverted) = v.last_revert.take() else {
+                return;
+            };
+            v.draft = Some(reverted);
+            self.bind_drafts();
+            self.touch_fit();
+            self.submit_evaluate(cx);
+            cx.notify();
+            return;
+        }
         if !v.draft.as_mut().is_some_and(Draft::undo) {
             return;
         }
@@ -682,11 +773,18 @@ impl CalibrationTile {
     }
 
     /// `shift+r`: the draft and its curve go; the view shows the filter.
+    /// The draft is kept aside for `u` (`last_revert`).
     fn fit_revert(&mut self, cx: &mut Context<Self>) {
-        if self.fit_view().is_none() {
+        let Some(v) = self.fit_view_mut() else {
             return;
-        }
+        };
+        let Some(dropped) = v.draft.take() else {
+            return;
+        };
         self.drop_draft();
+        if let Some(v) = self.fit_view_mut() {
+            v.last_revert = Some(dropped);
+        }
         cx.notify();
     }
 
@@ -819,6 +917,7 @@ impl CalibrationTile {
             .draft
             .get_or_insert_with(|| Draft::from_filter(&v.stage, &filter));
         if draft.set(v.cursor, value) {
+            v.last_revert = None;
             self.bind_drafts();
             self.after_edit(cx);
         }

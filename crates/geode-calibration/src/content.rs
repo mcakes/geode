@@ -189,6 +189,9 @@ context = "calibration && view == fit && mode == normal"
 "shift+l" = "calibration::param_step_up_10"
 "shift+h" = "calibration::param_step_down_10"
 "i" = "calibration::param_type"
+# The row's natural edit, as `enter` is the graph card's: typing on the
+# cursor's parameter.
+"enter" = "calibration::param_type"
 "u" = "calibration::draft_undo"
 "shift+r" = "calibration::draft_revert"
 "p" = "calibration::publish"
@@ -207,7 +210,9 @@ context = "calibration && view == fit && mode == insert"
 
 /// The source-card stale threshold a factory holds until the app pushes
 /// `[blotter] stale_after` (`set_stale_after`): the blotter's own default,
-/// since the threshold is the one shared by every feed-reading tile.
+/// since the threshold is the one shared by every feed-reading tile. This
+/// crate does not depend on the blotter's; the app's bridge test
+/// (`the_calibration_factory_receives_stale_after`) holds the two equal.
 pub const DEFAULT_STALE_AFTER: Duration = Duration::from_secs(15 * 60);
 
 /// What the tile reads out of the configuration, pushed whole by the app on
@@ -585,7 +590,17 @@ mod tests {
                 bound += 1;
             }
         }
-        assert_eq!(bound, 61, "38 graph bindings, 23 fit view bindings");
+        assert_eq!(bound, 62, "38 graph bindings, 24 fit view bindings");
+        // In the fit view `enter` is the cursor row's edit, not the
+        // shell's `config::calibration` the graph binds it to.
+        let fit_normal = bindings
+            .iter()
+            .find(|b| b["context"].as_str() == Some("calibration && view == fit && mode == normal"))
+            .expect("the fit view's normal table");
+        assert_eq!(
+            fit_normal["keys"]["enter"].as_str(),
+            Some("calibration::param_type")
+        );
         // The fit view's actions are all registered.
         for verb in [
             "fit_open",
@@ -611,7 +626,8 @@ mod tests {
         // Every registered action has a key somewhere in the fragment, but
         // `fit_open`: `enter` on a fit stage reaches the view through the
         // shell's `config::calibration`, which the tile is offered first,
-        // and the palette and the `⋯` menu name the action itself.
+        // the palette names the action itself, and the `⋯` menu's `Open
+        // stage` row names `config::calibration`.
         for id in ids.iter().filter(|id| **id != "calibration::fit_open") {
             assert!(
                 DEFAULT_KEYMAP.contains(&format!("\"{id}\"")),

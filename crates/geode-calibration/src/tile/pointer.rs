@@ -92,9 +92,9 @@ impl CalibrationTile {
             return;
         }
         if self.cursor_opens_fit() {
-            if let Err(reason) = self.open_fit(stage, window, cx) {
-                self.refuse(reason, cx);
-            }
+            // The key's own route: the menu, the picker and a question
+            // close before the view opens over them.
+            self.open_fit_at_cursor(window, cx);
         } else {
             self.frame
                 .request_action(ActionId(OPEN_STAGE.to_string()), cx);

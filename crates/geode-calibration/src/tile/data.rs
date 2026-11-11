@@ -473,8 +473,9 @@ impl CalibrationTile {
                 }
             }
             // The fit view stays only while its stage survives with its
-            // knot count; a draft of a gone or reshaped stage goes.
-            self.reconcile_fit(&new, cx);
+            // knot count; a draft of a gone or reshaped stage goes, and an
+            // evaluation of a stage gone stale is forgotten.
+            self.reconcile_fit(&new, &found.stale, cx);
             // A run out now was computed over the old definition: its
             // answer would repaint a stale card as current. The tag is
             // forgotten, so the late answer is dropped; the next
@@ -1054,7 +1055,7 @@ impl CalibrationTile {
             RunAction::Publish { .. } => {
                 self.publish_answered(if failed { None } else { publish_rows }, cx);
             }
-            RunAction::Seed { stage, .. } => self.seed_answered(stage, tag, failed),
+            RunAction::Seed { stage, params } => self.seed_answered(stage, params, tag, failed),
             RunAction::Run { .. } | RunAction::Evaluate { .. } => {}
         }
         self.rebuild_model(cx);
@@ -1070,10 +1071,12 @@ impl CalibrationTile {
     /// A request that failed replaced nothing, so the draft stands for
     /// the next try. A seeded stage the engine failed stands as its card
     /// says, under a danger notice, the draft kept too. Otherwise the
-    /// filter now holds the draft's values: the draft and its curve go,
-    /// and the time trails the card and the pane until the next outcome
-    /// touches the stage. Never written into `results`.
-    fn seed_answered(&mut self, stage: &str, tag: u64, failed: bool) {
+    /// filter now holds the seeded values (`params`): the draft goes with
+    /// its curve while it still holds them, and stays when it moved since
+    /// `y` (the edits after are the trader's, not the filter's). The time
+    /// trails the card and the pane until the next outcome touches the
+    /// stage. Never written into `results`.
+    fn seed_answered(&mut self, stage: &str, params: &[f64], tag: u64, failed: bool) {
         if self.seeding.as_ref().is_none_or(|s| s.tag != tag) {
             return;
         }
@@ -1085,7 +1088,7 @@ impl CalibrationTile {
             self.verb_notice = Some(Notice::danger(reason.clone()));
             return;
         }
-        self.drop_draft_of(stage);
+        self.drop_draft_at(stage, params);
         self.seeded_at = Some((stage.to_string(), Utc::now()));
     }
 

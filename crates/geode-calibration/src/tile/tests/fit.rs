@@ -23,7 +23,10 @@ use super::harness::{Harness, builtin_config, config_from, open_with, restored};
 use super::verbs::is_hms;
 use crate::content::CalibrationConfig;
 use crate::core::model::Tone;
+use crate::tile::BACK_TO_GRAPH;
 use crate::tile::data::QUEUE_FULL;
+use crate::tile::verbs::Pending;
+use geode_tile::confirm::ConfirmHost;
 
 const KNOTS: [f64; 6] = [0.25, 0.5, 1.0, 2.0, 3.0, 5.0];
 const BP: f64 = 1.0e-4;
@@ -1171,6 +1174,10 @@ fn a_config_push_keeps_the_view_while_the_stage_keeps_its_knots(cx: &mut gpui::T
         &mut vcx,
         Delivery::Calibration(evaluate_outcome(tag, "repo_fit", "repo", 0.0101)),
     );
+    // A second step, its evaluation still out when the push lands.
+    h.press(&mut vcx, "l");
+    let out = evaluates(&h.requests())[0].0;
+    assert_eq!(h.evaluate_tag(&vcx), Some(out));
     let stepped = h.draft_params(&vcx, "repo_fit").expect("a draft");
 
     h.set_config(&mut vcx, noisier_repo_fit());
@@ -1182,8 +1189,20 @@ fn a_config_push_keeps_the_view_while_the_stage_keeps_its_knots(cx: &mut gpui::T
     assert_eq!(h.draft_params(&vcx, "repo_fit"), Some(stepped.clone()));
     assert_eq!(h.draft_fit_level(&vcx), Some(0.0101), "the curve stays");
     assert_eq!(h.card_tone(&vcx, "repo_fit"), Tone::Stale);
-    assert_eq!(h.fit_row_values(&vcx)[0], "1.01%");
+    assert_eq!(h.fit_row_values(&vcx)[0], "1.02%");
     assert!(h.notices(&vcx).is_empty(), "{:?}", h.notices(&vcx));
+    // The evaluation out was computed over the old definition: forgotten,
+    // so its answer cannot paint over the card that says stale.
+    assert_eq!(h.evaluate_tag(&vcx), None);
+    h.deliver(
+        &mut vcx,
+        Delivery::Calibration(evaluate_outcome(out, "repo_fit", "repo", 0.0102)),
+    );
+    assert_eq!(
+        h.draft_fit_level(&vcx),
+        Some(0.0101),
+        "the stale answer painted nothing"
+    );
 
     h.set_config(&mut vcx, fewer_repo_knots());
     assert_eq!(h.fit_stage(&vcx), None, "five knots are not six");
@@ -1272,6 +1291,16 @@ fn upload_count(reqs: &[Request]) -> usize {
 }
 
 impl Harness {
+    /// `y` on `payload`, through the confirm bar's host door: what the
+    /// bar's key hands the tile when the question is answered yes.
+    fn confirm_yes(&self, vcx: &mut gpui::VisualTestContext, payload: Pending) {
+        vcx.update(|window, cx| {
+            self.tile
+                .update(cx, |t, cx| ConfirmHost::confirmed(t, payload, window, cx))
+        });
+        vcx.run_until_parked();
+    }
+
     /// The pane's stat row `name`, as shown.
     fn fit_stat(&self, vcx: &gpui::VisualTestContext, name: &str) -> Option<String> {
         self.tile.read_with(vcx, |t, cx| {
@@ -1372,13 +1401,72 @@ fn p_in_the_fit_view_publishes_from_the_draft_and_names_it(cx: &mut gpui::TestAp
     h.press(&mut vcx, "n");
 }
 
-/// `y` publishes the parameters the question captured or nothing: a
-/// draft that changed since the prompt was armed (here dropped by a
-/// config push that reshaped its stage and closed the view, the question
-/// still standing) is refused `draft changed — press p again`, and the
-/// next `p` asks afresh over what the view holds then.
+/// `y` sends a draft's publish or seed only while the draft still holds
+/// the parameters the question captured: answered (through the confirm
+/// bar's host door, since every key and press reaching the tile under an
+/// armed question answers it) with parameters the draft has moved off, the
+/// publish is refused `draft changed — press p again`; with the view
+/// closed under a seed question, the seed is refused `draft changed —
+/// press s again`, the draft named before the view. Nothing goes out.
 #[gpui::test]
 fn y_is_refused_when_the_draft_changed_since_the_prompt(cx: &mut gpui::TestAppContext) {
+    let (h, mut vcx) = open_spx(cx, Some("repo_fit"));
+    h.load_fits(&mut vcx, "SPX");
+    h.press(&mut vcx, "enter");
+    h.press(&mut vcx, "l");
+    let asked = h.draft_params(&vcx, "repo_fit").expect("a draft");
+    h.press(&mut vcx, "p");
+    assert_eq!(
+        h.confirm_text(&vcx).as_deref(),
+        Some("Publish repo curve for SPX to sophis from draft? y/n")
+    );
+    h.press(&mut vcx, "n");
+    h.press(&mut vcx, "l");
+    h.requests();
+    h.confirm_yes(
+        &mut vcx,
+        Pending::Publish {
+            target: "sophis".into(),
+            document: "rate_curve".into(),
+            underlying: "SPX".into(),
+            source: PublishSource::Draft {
+                stage: "repo_fit".into(),
+                params: asked.clone(),
+            },
+        },
+    );
+    assert_eq!(
+        h.notices(&vcx),
+        vec!["draft changed \u{2014} press p again".to_string()]
+    );
+    let reqs = h.requests();
+    assert!(calibrates(&reqs).is_empty(), "nothing went out: {reqs:?}");
+
+    // The view closed under a seed question: the draft's change is the
+    // answer, not the view's absence.
+    let moved = h.draft_params(&vcx, "repo_fit").expect("a draft");
+    h.press(&mut vcx, "escape");
+    assert_eq!(h.fit_stage(&vcx), None);
+    h.confirm_yes(
+        &mut vcx,
+        Pending::Seed {
+            stage: "repo_fit".into(),
+            params: moved,
+        },
+    );
+    assert_eq!(
+        h.notices(&vcx),
+        vec!["draft changed \u{2014} press s again".to_string()]
+    );
+    let reqs = h.requests();
+    assert!(calibrates(&reqs).is_empty(), "nothing went out: {reqs:?}");
+}
+
+/// A config push that closes the view and drops its draft withdraws a
+/// question armed about that draft: the bar goes, `y` lands on nothing,
+/// and asked again the question is about the filter.
+#[gpui::test]
+fn a_push_that_drops_the_draft_withdraws_its_question(cx: &mut gpui::TestAppContext) {
     let (h, mut vcx) = open_spx(cx, Some("repo_fit"));
     h.load_fits(&mut vcx, "SPX");
     h.press(&mut vcx, "enter");
@@ -1393,13 +1481,12 @@ fn y_is_refused_when_the_draft_changed_since_the_prompt(cx: &mut gpui::TestAppCo
     h.set_config(&mut vcx, fewer_repo_knots());
     assert_eq!(h.fit_stage(&vcx), None, "the view closed");
     assert_eq!(h.draft_params(&vcx, "repo_fit"), None, "the draft went");
-    assert!(h.confirm_text(&vcx).is_some(), "the question stands");
-    h.press(&mut vcx, "y");
-    assert_eq!(h.confirm_text(&vcx), None);
+    assert_eq!(h.confirm_text(&vcx), None, "the question went with it");
     assert_eq!(
         h.notices(&vcx),
-        vec!["draft changed \u{2014} press p again".to_string()]
+        vec!["repo_fit changed \u{2014} fit view closed".to_string()]
     );
+    h.press(&mut vcx, "y");
     let reqs = h.requests();
     assert!(calibrates(&reqs).is_empty(), "nothing went out: {reqs:?}");
     assert_eq!(h.key_context(&vcx), graph());
@@ -1410,7 +1497,6 @@ fn y_is_refused_when_the_draft_changed_since_the_prompt(cx: &mut gpui::TestAppCo
         h.confirm_text(&vcx).as_deref(),
         Some("Publish repo, box for SPX to sophis? y/n")
     );
-    assert!(h.notices(&vcx).is_empty(), "the refusal left with the ask");
     h.press(&mut vcx, "y");
     let reqs = h.requests();
     let publish = calibrates(&reqs);
@@ -1928,4 +2014,151 @@ fn a_seed_whose_downstream_went_stale_is_forgotten_too(cx: &mut gpui::TestAppCon
     );
     assert_eq!(h.result_fit_level(&vcx, "repo_fit"), Some(0.0101));
     assert_eq!(h.draft_params(&vcx, "repo_fit"), None);
+}
+
+/// The graph's editor verbs reach the fit view only by the palette; each
+/// is refused `back to the graph first`, so no picker opens unpainted
+/// under the view and the graph cursor stays where the view put it. The
+/// whole-pipeline run is the view's too and still goes out.
+#[gpui::test]
+fn graph_verbs_from_the_palette_are_refused_in_the_fit_view(cx: &mut gpui::TestAppContext) {
+    let (h, mut vcx) = open_spx(cx, Some("repo_fit"));
+    h.load_fits(&mut vcx, "SPX");
+    h.press(&mut vcx, "enter");
+    for id in [
+        "calibration::connect",
+        "calibration::disconnect",
+        "calibration::add",
+        "calibration::delete",
+        "calibration::cursor_down",
+        "calibration::jump_1",
+        "calibration::relayout",
+        "calibration::filter",
+        "calibration::run_from",
+    ] {
+        assert!(h.act(&mut vcx, id), "{id} is the tile's");
+        h.draw(&mut vcx);
+        assert_eq!(h.notices(&vcx), vec![BACK_TO_GRAPH.to_string()], "{id}");
+        assert_eq!(h.key_context(&vcx), fit(), "{id}: no picker, no field");
+        assert_eq!(h.fit_stage(&vcx).as_deref(), Some("repo_fit"), "{id}");
+        assert_eq!(h.cursor(&vcx).as_deref(), Some("repo_fit"), "{id}");
+        assert_eq!(h.confirm_text(&vcx), None, "{id}: nothing asked");
+    }
+    assert!(h.requests().is_empty(), "nothing went out");
+    assert!(h.act(&mut vcx, "calibration::run_all"));
+    assert_eq!(
+        calibrates(&h.requests()).len(),
+        1,
+        "the view runs the pipeline"
+    );
+}
+
+/// `shift+r` is undoable: `u` with no draft brings the reverted draft
+/// back, its own step and all, and evaluates it; a new edit after the
+/// revert forgets it, so `u` then walks that edit back instead.
+#[gpui::test]
+fn u_after_shift_r_restores_the_reverted_draft(cx: &mut gpui::TestAppContext) {
+    let (h, mut vcx) = open_spx(cx, Some("repo_fit"));
+    h.load_fits(&mut vcx, "SPX");
+    h.press(&mut vcx, "enter");
+    h.press(&mut vcx, "l");
+    let stepped = h.draft_params(&vcx, "repo_fit").expect("a draft");
+    h.requests();
+    h.press(&mut vcx, "shift-r");
+    assert_eq!(h.draft_params(&vcx, "repo_fit"), None);
+    h.press(&mut vcx, "u");
+    assert_eq!(h.draft_params(&vcx, "repo_fit"), Some(stepped.clone()));
+    let evals = evaluates(&h.requests());
+    assert_eq!(evals.len(), 1, "the restored draft is evaluated");
+    assert_eq!(evals[0].2, stepped);
+    // Its undo came back with it: `u` walks the step back onto the filter.
+    h.press(&mut vcx, "u");
+    assert_eq!(
+        h.draft_params(&vcx, "repo_fit"),
+        None,
+        "its one step undone"
+    );
+    h.press(&mut vcx, "u");
+    assert_eq!(h.draft_params(&vcx, "repo_fit"), None, "nothing left");
+
+    // A new edit after the revert: `u` undoes it, not the revert.
+    h.press(&mut vcx, "l");
+    h.press(&mut vcx, "j");
+    h.press(&mut vcx, "l");
+    h.press(&mut vcx, "shift-r");
+    h.press(&mut vcx, "l");
+    let fresh = h.draft_params(&vcx, "repo_fit").expect("a new draft");
+    assert!(
+        close(fresh[1], 0.01 + BP) && close(fresh[0], 0.01),
+        "{fresh:?}"
+    );
+    h.requests();
+    h.press(&mut vcx, "u");
+    assert_eq!(h.draft_params(&vcx, "repo_fit"), None, "the step undone");
+    h.press(&mut vcx, "u");
+    assert_eq!(
+        h.draft_params(&vcx, "repo_fit"),
+        None,
+        "the revert was forgotten by the edit"
+    );
+    assert!(evaluates(&h.requests()).is_empty());
+}
+
+/// `enter` in the fit view is the cursor row's edit: the typed value's
+/// field opens on it, and its own `enter` commits the value.
+#[gpui::test]
+fn enter_in_the_fit_view_types_on_the_cursor_row(cx: &mut gpui::TestAppContext) {
+    let (h, mut vcx) = open_spx(cx, Some("repo_fit"));
+    h.load_fits(&mut vcx, "SPX");
+    h.press(&mut vcx, "enter");
+    h.press(&mut vcx, "j");
+    h.press(&mut vcx, "enter");
+    assert_eq!(
+        h.dispatched().last().map(String::as_str),
+        Some("calibration::param_type")
+    );
+    assert_eq!(h.key_context(&vcx), fit_insert());
+    vcx.simulate_input("1.5%");
+    vcx.run_until_parked();
+    h.press(&mut vcx, "enter");
+    assert_eq!(h.key_context(&vcx), fit());
+    let params = h.draft_params(&vcx, "repo_fit").expect("a draft");
+    assert!(
+        close(params[1], 0.015) && close(params[0], 0.01),
+        "{params:?}"
+    );
+}
+
+/// A draft moved after `y` on a seed is the trader's newer edit: the
+/// seed's answer replaces the filter and keeps the moved draft, step and
+/// all, rather than dropping it as the seeded values.
+#[gpui::test]
+fn a_draft_moved_after_y_survives_the_seed_answer(cx: &mut gpui::TestAppContext) {
+    let (h, mut vcx) = open_spx(cx, Some("repo_fit"));
+    h.load_fits(&mut vcx, "SPX");
+    h.press(&mut vcx, "enter");
+    h.press(&mut vcx, "l");
+    let seeded = h.draft_params(&vcx, "repo_fit").expect("a draft");
+    h.press(&mut vcx, "s");
+    h.press(&mut vcx, "y");
+    let tag = seeds(&h.requests())[0].0;
+    h.press(&mut vcx, "l");
+    let moved = h.draft_params(&vcx, "repo_fit").expect("a draft");
+    assert!(close(moved[0], seeded[0] + BP), "{moved:?}");
+    h.requests();
+    h.deliver(
+        &mut vcx,
+        Delivery::Calibration(seed_outcome(
+            tag,
+            "repo_fit",
+            seeded.clone(),
+            vec![fit_result("repo_fit", "repo", 0.0101)],
+        )),
+    );
+    assert_eq!(h.result_fit_level(&vcx, "repo_fit"), Some(0.0101));
+    assert_eq!(
+        h.draft_params(&vcx, "repo_fit"),
+        Some(moved),
+        "the moved draft stands"
+    );
 }

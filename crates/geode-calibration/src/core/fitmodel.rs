@@ -142,10 +142,13 @@ fn slots(input: &FitInput<'_>) -> Vec<XySlot> {
             fill: false,
         },
     };
-    if let Some((points, s)) = input
+    // The points of the stage's series: both the points slot and the
+    // residuals read them, so points that lack the series give neither
+    // (residuals over no points would be an empty strip under a label).
+    let series_points = input
         .points
-        .and_then(|p| p.series.iter().find(|s| s.name == series).map(|s| (p, s)))
-    {
+        .and_then(|p| p.series.iter().find(|s| s.name == series).map(|s| (p, s)));
+    if let Some((points, s)) = series_points {
         slots.push(XySlot {
             number: 1,
             label: SharedString::from(series.to_string()),
@@ -184,7 +187,7 @@ fn slots(input: &FitInput<'_>) -> Vec<XySlot> {
     if let Some((tenors, values)) = input.prod.and_then(prod_curve) {
         slots.push(line(4, "prod", input.muted, Style::Solid, &tenors, &values));
     }
-    if let (Some(points), Some(filter)) = (input.points, input.filter) {
+    if let (Some((points, _)), Some(filter)) = (series_points, input.filter) {
         let (xs, mid) = residuals(points, series, filter);
         slots.push(XySlot {
             number: 5,
@@ -583,6 +586,16 @@ mod tests {
         let model = chart(&input);
         assert!(model.slots.iter().all(|s| s.label.as_ref() != "prod"));
         assert_eq!(legend(&input).last().unwrap().0.as_ref(), "no prod curve");
+        // Points that lack the stage's series give neither the points
+        // slot nor the residuals over them.
+        let mut other = pts.clone();
+        other.series.retain(|s| s.name != "repo");
+        let model = chart(&FitInput {
+            points: Some(&other),
+            ..input
+        });
+        let labels: Vec<&str> = model.slots.iter().map(|s| s.label.as_ref()).collect();
+        assert_eq!(labels, ["filter"], "no points, no residual slot");
         // Without a filter there is neither a filter nor a residual slot.
         let prod = prod_rows();
         let input = FitInput {

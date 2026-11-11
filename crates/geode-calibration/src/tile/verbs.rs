@@ -122,12 +122,15 @@ pub const NO_FIT_VIEW: &str = "open a fit stage first";
 /// The menu's `Seed…` row until the fit view is open on a draft.
 pub const SEED_ROW_NEEDS_DRAFT: &str = "open a fit stage and edit a parameter";
 
-/// `y` on a publish from a draft, or a seed, whose draft moved or went
-/// since the question was armed: the parameters captured are not the
-/// draft's any more.
-fn draft_changed(verb: char) -> String {
-    format!("draft changed \u{2014} press {verb} again")
-}
+/// `y` on a publish from a draft whose draft moved or went since the
+/// question was armed: the parameters captured are not the draft's any
+/// more.
+pub const PUBLISH_DRAFT_CHANGED: &str = "draft changed \u{2014} press p again";
+
+/// `y` on a seed whose draft moved or went since the question was armed,
+/// the view closed under it included: checked before anything else, so
+/// the answer names the draft as the publish's does.
+pub const SEED_DRAFT_CHANGED: &str = "draft changed \u{2014} press s again";
 
 /// An upload out now: what its answer names.
 pub(super) struct UploadSent {
@@ -413,7 +416,7 @@ impl CalibrationTile {
         if let PublishSource::Draft { stage, params } = &source
             && !self.draft_matches(stage, params)
         {
-            self.refuse(draft_changed('p'), cx);
+            self.refuse(PUBLISH_DRAFT_CHANGED, cx);
             return;
         }
         let Some(pipeline) = self.pipeline() else {
@@ -454,12 +457,16 @@ impl CalibrationTile {
     }
 
     /// What the menu's `Seed…` row promises: live only with the fit view
-    /// open on a draft and the user lane free, else the reason.
-    pub(super) fn seed_check(&self) -> Result<(), String> {
+    /// open on a draft, the user lane free and the tile ready (an
+    /// underlying loaded, every source in), as `s` checks, else the
+    /// reason.
+    pub(super) fn seed_check(&self, cx: &App) -> Result<(), String> {
         if self.draft_capture().is_none() {
             return Err(SEED_ROW_NEEDS_DRAFT.into());
         }
-        self.user_lane_free()
+        self.user_lane_free()?;
+        let pipeline = self.pipeline().ok_or(NO_PIPELINE)?;
+        self.ready(&pipeline, cx)
     }
 
     /// What `s` would seed now — the open view's stage and its draft's
@@ -498,6 +505,12 @@ impl CalibrationTile {
     /// next tag, remembered as the seed in flight. The draft stands until
     /// the answer, which is the one thing that consumes it.
     fn submit_seed(&mut self, stage: StageName, params: Vec<f64>, cx: &mut Context<Self>) {
+        // The draft first: a view closed or a draft moved under the
+        // question is the draft's change, whatever else `s` would say now.
+        if !self.draft_matches(&stage, &params) {
+            self.refuse(SEED_DRAFT_CHANGED, cx);
+            return;
+        }
         let planned = match self.seed_plan(cx) {
             Ok((planned, _)) => planned,
             Err(reason) => {
@@ -505,8 +518,8 @@ impl CalibrationTile {
                 return;
             }
         };
-        if planned != stage || !self.draft_matches(&stage, &params) {
-            self.refuse(draft_changed('s'), cx);
+        if planned != stage {
+            self.refuse(SEED_DRAFT_CHANGED, cx);
             return;
         }
         let (Some(pipeline), Some(underlying)) = (self.pipeline(), self.loaded_for.clone()) else {
