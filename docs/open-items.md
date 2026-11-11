@@ -1326,6 +1326,9 @@ answers), none verifiable headlessly:
 - The fit view under a held `l` or `h` (and with `shift`): the dashed
   draft curve moving continuously, no earlier answer painting over a later
   one, the chip and the muted filter value moving with it.
+- The fit view's pane at a short tile height: the rows scrolling under
+  `j`/`k` so the cursor's row stays in view, no scrollbar crowding the
+  value chips, and the stats reachable by the wheel.
 - The fit view's chart at three body widths: wide (both sides, the curves
   and the residual strip reading at full width), at 44 rem (both sides
   still showing, the chart at its narrowest), and below it (the focused

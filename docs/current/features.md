@@ -4567,20 +4567,24 @@ graph's filter publish. `s` asks `Replace the <stage> filter state with
 the draft? y/n` — refused `no draft to seed` while the view shows the
 filter's own values, `publish in flight` or `seed in flight` while a user
 action is out (and `p` is refused `seed in flight` in turn), and as a run
-is for a missing underlying or an owed source; `y` requires the draft
-unchanged (`draft changed — press s again`) and sends `Seed { stage,
+is for a missing underlying or an owed source; `y` first requires the
+draft unchanged (`draft changed — press s again`, a view closed since
+included) and sends `Seed { stage,
 params }` on the user lane, the draft standing until the answer. The
 answer merges its stages — the seeded stage and its downstream, in the
 engine's words — into the results as any outcome does, then drops that
 stage's draft and its curve wherever it is (the open view's or a parked
-one) and notes the time: the card's status line and the pane's `last run`
+one) while it still holds the seeded values (a draft moved since `y`
+stays) and notes the time: the card's status line and the pane's `last run`
 row end `· seeded HH:MM:SS` until the next outcome touching the stage, a
 flip or a pipeline switch takes it off. `seeded_at` is an annotation
 beside the results, as `uploaded_at` is, never written into them. The
-menu's `Seed…` row is live only with the view open on a draft and the
-user lane free (`open a fit stage and edit a parameter` otherwise, else
-the key's own refusal), and `calibration::seed` reaching the graph by the
-palette is refused `open a fit stage first`. A seed or publish out when a
+menu's `Seed…` row is live only with the view open on a draft, the user
+lane free and the tile ready, as `s` checks (`open a fit stage and edit a
+parameter` otherwise, else the key's own refusal), and `calibration::seed`
+reaching the graph by the palette is refused `open a fit stage first`. A
+config push that closes the view or drops its draft withdraws a question
+armed about that draft. A seed or publish out when a
 config push lands is forgotten at the push when the stale set holds the
 seed's stage or any stage downstream of it (the stages its answer
 reports), or any stage while a publish is out (its rows were rasterized
@@ -4589,7 +4593,9 @@ over the old definition): the tag is dropped and a status notice says
 then, so the trader learns at once rather than when the answer lands; the
 late answer is dropped by the tag check and the stale cards stand until
 an outcome computed over the new definition. An `Evaluate` in flight is
-untouched by the rule: its tag is its own.
+forgotten only when the open view's own stage went stale and kept its
+knots (its answer was computed over the old definition and would paint
+beside a card that says stale); otherwise its tag is its own.
 
 **Drafts and the underlying.** Every draft is bound to the underlying it
 was made under. A change of underlying (a followed group's scope naming
@@ -4611,9 +4617,9 @@ underlying (see Session).
 | `j` / `down`, `k` / `up` | The next and previous parameter, clamped (`param_down`, `param_up`) |
 | `l` / `right`, `h` / `left` | Step the parameter one basis point up or down (`param_step_up`, `param_step_down`) |
 | `shift+l`, `shift+h` | Step it ten (`param_step_up_10`, `param_step_down_10`) |
-| `i` | Type a value into the footer's field (`param_type`) |
-| `u` | Undo the last draft edit (`draft_undo`) |
-| `shift+r` | Drop the draft (`draft_revert`) |
+| `i`, `enter` | Type a value into the footer's field for the cursor's row (`param_type`) |
+| `u` | Undo the last draft edit (`draft_undo`); `u` after `shift+r` restores the reverted draft |
+| `shift+r` | Drop the draft (`draft_revert`), undoable by `u` until the next edit |
 | `p` | `calibration::publish`, as on the graph; from the draft while the view holds one |
 | `s` | Seed the filter from the draft through the y/n bar (`seed`) |
 | `v` | Show or hide the residual pane (`residuals`) |
@@ -4622,7 +4628,10 @@ underlying (see Session).
 
 Under `view == fit && mode == insert` (the typed value) `enter` is
 `calibration::commit` and `escape` `calibration::cancel`. The shell's
-shared `motion::*` steps walk the parameters and step the cursor's one.
+shared `motion::*` steps walk the parameters and step the cursor's one;
+a cursor move scrolls the pane to its row in a short tile. The graph's
+editor verbs reach the view only by the palette and are refused `back to
+the graph first`, since the view paints no picker or graph cursor.
 `calibration::fit_open` (`Open fit view`) has no key of its own: `enter`
 on a fit stage reaches the view through the shell's `config::calibration`,
 and the palette names the action.

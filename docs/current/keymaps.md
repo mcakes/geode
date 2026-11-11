@@ -407,8 +407,9 @@ field or the menu, and last dismisses the header's notices, handled only
 when it did one of these. Under `view == fit && mode == normal` the fit
 view binds `escape` (`fit_close`), `]`/`[` (the next and previous fit
 stage), `j`/`k` and the arrows (the parameter cursor), `h`/`l` and the
-arrows (a step of one basis point; `shift+l`/`shift+h` ten), `i` (type a
-value), `u` (undo), `shift+r` (revert), `p` (publish, from the draft while
+arrows (a step of one basis point; `shift+l`/`shift+h` ten), `i` and
+`enter` (type a value on the cursor's row), `u` (undo; with no draft, it
+restores the draft `shift+r` reverted), `shift+r` (revert), `p` (publish, from the draft while
 the view holds one), `s` (seed), `v` (the residual pane), `tab` (the chart
 or the pane) and `.`; under `view == fit && mode == insert` (the typed
 value) `enter` (`calibration::commit`) and `escape` (`calibration::cancel`).

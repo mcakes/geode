@@ -3470,8 +3470,7 @@ the first visit under the new build.
 
 ## Calibration fit view: evaluate and model build (2026-11-09)
 
-Head `5dfa3320` plus the two benches that landed as `c53fa9a4` (the fit
-view branch, Part 3), each at `--warm-up-time 1 --measurement-time 3`,
+At `c53fa9a4` (the fit view branch, Part 3), each at `--warm-up-time 1 --measurement-time 3`,
 100 samples, the `bench` profile (optimized + debuginfo). Apple M5 Pro,
 18 cores, 48 GiB; rustc 1.96.0 (ac68faa20 2026-05-25), cargo 1.96.0. Load
 averages (1 / 5 / 15 min) 2.40 / 3.72 / 4.76 at the evaluate run and 9.60

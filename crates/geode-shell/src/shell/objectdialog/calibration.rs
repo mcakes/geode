@@ -834,7 +834,7 @@ mod tests {
     }
 
     /// A source over a dataset the live `datasets` document declares but
-    /// the startup schema lacks is refused in the reader's words at its
+    /// the startup schema lacks is flagged in the reader's words at its
     /// `dataset` field, as the bridge's startup read would drop it; against
     /// a startup set that has the dataset, or with no startup set (a draft
     /// built outside a dialog), the live document decides and nothing is

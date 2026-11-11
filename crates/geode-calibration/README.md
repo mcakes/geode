@@ -348,9 +348,9 @@ and drops its draft.
 | `j` / `down`, `k` / `up` | `param_down`, `param_up`: the next and previous parameter |
 | `l` / `right`, `h` / `left` | `param_step_up`, `param_step_down`: step the parameter |
 | `shift+l`, `shift+h` | `param_step_up_10`, `param_step_down_10`: step it ten |
-| `i` | `param_type`: type a value |
-| `u` | `draft_undo`: undo the last draft edit |
-| `shift+r` | `draft_revert`: revert the draft |
+| `i`, `enter` | `param_type`: type a value into the cursor's row |
+| `u` | `draft_undo`: undo the last draft edit; with no draft, `u` after `shift+r` restores the reverted draft |
+| `shift+r` | `draft_revert`: revert the draft (undoable by `u` until the next edit) |
 | `p` | `calibration::publish`, as on the graph; from the draft when the view holds one (see Run and publish) |
 | `s` | `seed`: `Replace the {stage} filter state with the draft? y/n`; `y` seeds the filter from the draft (see Run and publish) |
 | `v` | `residuals`: toggle the residual pane |
@@ -364,8 +364,15 @@ evaluates, a text that is not a rate being a notice with the field still
 up) `enter` is `calibration::commit` and `escape` `calibration::cancel`,
 the graph's verbs: `escape` cancels the typing alone and the view stays.
 `u` walks the latest edit back and evaluates (or drops a draft that no
-longer differs); `shift+r` drops the draft and its curve outright. `j`/`k`
-clamp at the first and last parameter. The shell's shared `motion::*`
+longer differs); `shift+r` drops the draft and its curve, and `u` after
+`shift+r` restores the reverted draft, its undo steps with it, and
+evaluates it — until any new edit, a close or a flip forgets it. `j`/`k`
+clamp at the first and last parameter, and scroll the pane's cursor row
+into view when the tile is too short for its rows. The graph's editor
+verbs (`connect`, `disconnect`, `add`, `delete`, the cursor's walks and
+jumps, `relayout`, `filter`, `run_from`) reach the view only by the
+palette, and are refused `back to the graph first`; `run_all`,
+`publish`, `menu` and `seed` are the view's too. The shell's shared `motion::*`
 steps walk the parameters (rows) and step the cursor's one (columns).
 `calibration::fit_open` (`Open fit view`) has no key: `enter` on a fit
 stage reaches the view through the shell's `config::calibration`, and the
@@ -471,14 +478,17 @@ palette is refused `open a fit stage first`): it asks `Replace the
 {stage} filter state with the draft? y/n`, refused `no draft to seed`
 while the view shows the filter's own values, `publish in flight` or
 `seed in flight` while a user action is out, and as a run is for a
-missing underlying or an owed source. `y` runs the checks again, requires
-the draft unchanged (`draft changed — press s again`) and sends
+missing underlying or an owed source. `y` first requires the draft
+unchanged (`draft changed — press s again`, a view closed since
+included), then runs the checks again and sends
 `RunAction::Seed { stage, params }` on the user lane under the next tag,
 remembered as the seed in flight; the draft stands until the answer. The
 answer, matched by that tag, merges its stages into the results as any
 outcome does (the seeded stage and its downstream, in the engine's
 words), then drops that stage's draft and its curve wherever it is (the
-open view's or a parked one) and notes the time: the card's status line
+open view's or a parked one) while it still holds the seeded values — a
+draft moved since `y` is the trader's newer edit and stays — and notes
+the time: the card's status line
 and the pane's `last run` row end `· seeded HH:MM:SS` through the app
 clock until the next outcome touching the stage, a flip or a pipeline
 switch takes it off. `seeded_at` is an annotation beside the results, as
@@ -486,8 +496,11 @@ switch takes it off. `seeded_at` is an annotation beside the results, as
 `request` stage) is a danger notice that ends the flight with the draft
 kept; a seeded stage the engine failed stands as its card says, under a
 danger notice, the draft kept too. The menu's `Seed…` row is live only
-with the view open on a draft and the user lane free (`open a fit stage
-and edit a parameter` otherwise, else the key's own refusal).
+with the view open on a draft, the user lane free and the tile ready, as
+`s` checks (`open a fit stage and edit a parameter` otherwise, else the
+key's own refusal). A config push that closes the view or drops its
+draft withdraws a publish-from-draft or seed question armed about it,
+so `y` never lands on a prompt about parameters that are gone.
 
 A seed or publish out when a config push lands is forgotten at the push
 when the stale set holds the seed's stage or any stage downstream of it
@@ -498,8 +511,10 @@ answered after the stage changed — run again` (or `publish answered after
 the stage changed — run again`) is set then, so the trader learns at once
 rather than when the answer lands; the late answer is dropped by the tag
 check and the stale cards stand until an outcome computed over the new
-definition. An `Evaluate` in flight blocks neither verb and is untouched
-by the rule: its tag is its own.
+definition. An `Evaluate` in flight blocks neither verb and keeps its
+own tag, except when the open view's stage itself went stale and kept its
+knots: then `evaluate_tag` is forgotten, since its answer was computed over
+the old definition and would paint beside a card that says stale.
 
 The session table holds `underlying`, `pipeline` and `cursor`, each while
 set, then `drafts.<stage> = { params = [..], underlying = "<u>" }` for

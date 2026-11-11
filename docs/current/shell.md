@@ -2111,7 +2111,9 @@ the focused tile's `dispatch` before it opens anything: a tile answering
 `true` has opened a view of its own for the cursor's stage (the Calibration
 tile's fit view for a `kalman_fit`), which the shell cannot tell from a stage
 the dialog edits, so the tile has to be asked; one answering `false` gets the
-dialog exactly as before. The tile's `a` relies on the drain order as well: it holds
+dialog exactly as before. Only a tile whose `config_object` names the
+calibration document is asked: any other tile's `dispatch` would read the
+id as foreign and might close its own editor or notices in passing. The tile's `a` relies on the drain order as well: it holds
 the seeded new stage as `pending_add`, requests `config::calibration`, and
 clears the seed on its own next frame notification, which is sound only
 because the shell's frame observer is registered before any tile's
