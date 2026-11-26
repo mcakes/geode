@@ -1,0 +1,704 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>A · Scan, inspector follows the cursor</title>
+<style>
+body{margin:0}
+a{color:#a4a49e}a:hover{color:#DCD7BA}
+kbd{font-family:'SF Mono',Menlo,monospace;font-size:10px;padding:0 4px;border:1px solid #54546D;border-radius:3px;background:#2A2A37;color:#DCD7BA}
+button{font:inherit;color:inherit;background:#2A2A37;border:1px solid #54546D;border-radius:4px;height:20px;padding:0 8px;white-space:nowrap}
+.num{font-family:'SF Mono',Menlo,monospace;font-size:11px;font-variant-numeric:tabular-nums;text-align:right}
+.mut{color:#a4a49e}
+.cap{font-size:11px;color:#a4a49e;letter-spacing:0.02em}
+html{background:#16161D}</style>
+</head>
+<body>
+
+<div style="width: 1440px; height: 900px; box-sizing: border-box; background: #1F1F28; color: #DCD7BA; font-family: -apple-system, 'SF Pro Text', system-ui, sans-serif; font-size: 12px; display: flex; flex-direction: column; overflow: hidden">
+
+<div style="height: 30px; box-sizing: border-box; padding: 0 12px; display: flex; align-items: center; gap: 12px; border-bottom: 1px solid #363646; flex-shrink: 0; white-space: nowrap">
+<span style="font-weight: 600">Calibrator</span>
+<div style="display: flex; border: 1px solid #54546D; border-radius: 4px; overflow: hidden; height: 20px">
+<span style="padding: 0 10px; line-height: 20px; background: #2D4F67; color: #DCD7BA">Scan <kbd>1</kbd></span>
+<span style="padding: 0 10px; line-height: 20px; color: #a4a49e; border-left: 1px solid #54546D">Cockpit <kbd>2</kbd></span>
+</div>
+<span style="flex-grow: 1"></span>
+<span class="mut">calib-ldn-01 · connected · 96 jobs</span>
+<button type="button">Live <span class="mut" style="font-variant-numeric: tabular-nums">14:02:11</span> ▾</button>
+</div>
+
+<div style="display: flex; flex-grow: 1; min-height: 0">
+<div style="width: 1020px; flex-shrink: 0; display: flex; flex-direction: column; border-right: 1px solid #363646">
+
+<div style="height: 32px; box-sizing: border-box; padding: 0 12px; display: flex; align-items: center; gap: 12px; border-bottom: 1px solid #363646; white-space: nowrap; flex-shrink: 0">
+<span style="width: 200px; height: 20px; box-sizing: border-box; border: 1px solid #363646; border-radius: 4px; padding: 0 6px; line-height: 18px; color: #a4a49e"><kbd>/</kbd> Filter underlyings</span>
+<span>32 underlyings</span>
+<span style="color: #E6C384">3 need attention</span>
+<span class="mut">sorted by attention</span>
+<span style="flex-grow: 1"></span>
+<span class="mut">1 selected</span>
+<button type="button">Run now</button>
+<button type="button">Pause</button>
+<button type="button">Jobs…</button>
+<button type="button">Columns…</button>
+<button type="button" style="background: #2D4F67; border-color: #7E9CD8">Inspector <kbd>i</kbd></button>
+</div>
+
+<div style="display: grid; grid-template-columns: 28px 84px 92px 48px 92px 48px 92px 48px 44px 56px 72px 72px minmax(0, 1fr); column-gap: 8px; padding: 0 12px; height: 20px; align-items: end; flex-shrink: 0">
+<span></span><span></span>
+<span class="cap" style="grid-column: span 2; border-bottom: 1px solid #363646">CVI</span>
+<span class="cap" style="grid-column: span 2; border-bottom: 1px solid #363646">Quartic</span>
+<span class="cap" style="grid-column: span 2; border-bottom: 1px solid #363646">Box / Repo</span>
+</div>
+<div style="display: grid; grid-template-columns: 28px 84px 92px 48px 92px 48px 92px 48px 44px 56px 72px 72px minmax(0, 1fr); column-gap: 8px; padding: 0 12px; height: 22px; align-items: center; border-bottom: 1px solid #363646; flex-shrink: 0">
+<span></span>
+<span class="cap">Underlying</span>
+<span class="cap">Status</span><span class="cap" style="text-align: right">RMSE bp</span>
+<span class="cap">Status</span><span class="cap" style="text-align: right">RMSE bp</span>
+<span class="cap">Status</span><span class="cap" style="text-align: right">Resid bp</span>
+<span class="cap" style="text-align: right">Arb</span>
+<span class="cap" style="text-align: right">Quotes</span>
+<span class="cap" style="text-align: right">Updated</span>
+<span class="cap" style="text-align: right">Uploaded</span>
+<span class="cap">Attention</span>
+</div>
+
+<div style="flex-grow: 1; min-height: 0; overflow: hidden">
+
+<div style="display: grid; grid-template-columns: 28px 84px 92px 48px 92px 48px 92px 48px 44px 56px 72px 72px minmax(0, 1fr); column-gap: 8px; padding: 0 12px; height: 24px; align-items: center; white-space: nowrap; background: transparent; box-shadow: none">
+<span class="mut" style="text-align: center"></span>
+<span style="font-weight: 600">NKY</span>
+<span><span style="color: #FF7A85; display: inline-block; width: 14px">✕</span><span style="color: #FF7A85">failed</span></span>
+<span class="num" style="color: #DCD7BA">–</span>
+<span><span style="color: #a4a49e; display: inline-block; width: 14px">○</span><span style="color: #a4a49e">off</span></span>
+<span class="num" style="color: #DCD7BA"></span>
+<span><span style="color: #a4a49e; display: inline-block; width: 14px">●</span><span style="color: #DCD7BA">ok 2 s</span></span>
+<span class="num">1.2</span>
+<span class="num" style="color: #a4a49e">·</span>
+<span class="num mut">1252</span>
+<span class="num mut">13:58:40</span>
+<span class="num mut">13:58:31</span>
+<span style="color: #FF7A85; overflow: hidden; text-overflow: ellipsis">CVI failed: 3 expiries below min quotes</span>
+</div>
+
+<div style="display: grid; grid-template-columns: 28px 84px 92px 48px 92px 48px 92px 48px 44px 56px 72px 72px minmax(0, 1fr); column-gap: 8px; padding: 0 12px; height: 24px; align-items: center; white-space: nowrap; background: #2D4F67; box-shadow: inset 0 0 0 1px #7E9CD8">
+<span class="mut" style="text-align: center">▪</span>
+<span style="font-weight: 600">SX5E</span>
+<span><span style="color: #a4a49e; display: inline-block; width: 14px">●</span><span style="color: #DCD7BA">ok 2 s</span></span>
+<span class="num" style="color: #E6C384">31</span>
+<span><span style="color: #E6C384; display: inline-block; width: 14px">◐</span><span style="color: #E6C384">stale 48 s</span></span>
+<span class="num" style="color: #E6C384">27</span>
+<span><span style="color: #a4a49e; display: inline-block; width: 14px">●</span><span style="color: #DCD7BA">ok 4 s</span></span>
+<span class="num">0.6</span>
+<span class="num" style="color: #E6C384">2</span>
+<span class="num mut">998</span>
+<span class="num mut">14:02:09</span>
+<span class="num mut">13:58:02</span>
+<span style="color: #E6C384; overflow: hidden; text-overflow: ellipsis">Upload held: 2 butterfly · RMSE above 25 bp</span>
+</div>
+
+<div style="display: grid; grid-template-columns: 28px 84px 92px 48px 92px 48px 92px 48px 44px 56px 72px 72px minmax(0, 1fr); column-gap: 8px; padding: 0 12px; height: 24px; align-items: center; white-space: nowrap; background: transparent; box-shadow: none">
+<span class="mut" style="text-align: center"></span>
+<span style="font-weight: 600">HSI</span>
+<span><span style="color: #E6C384; display: inline-block; width: 14px">◐</span><span style="color: #E6C384">stale 71 s</span></span>
+<span class="num" style="color: #DCD7BA">12</span>
+<span><span style="color: #a4a49e; display: inline-block; width: 14px">○</span><span style="color: #a4a49e">off</span></span>
+<span class="num" style="color: #DCD7BA"></span>
+<span><span style="color: #a4a49e; display: inline-block; width: 14px">●</span><span style="color: #DCD7BA">ok 4 s</span></span>
+<span class="num">1.3</span>
+<span class="num" style="color: #a4a49e">·</span>
+<span class="num mut">596</span>
+<span class="num mut">14:01:00</span>
+<span class="num mut">14:01:55</span>
+<span style="color: #E6C384; overflow: hidden; text-overflow: ellipsis">Market closed · last quotes 14:01:00</span>
+</div>
+
+<div style="display: grid; grid-template-columns: 28px 84px 92px 48px 92px 48px 92px 48px 44px 56px 72px 72px minmax(0, 1fr); column-gap: 8px; padding: 0 12px; height: 24px; align-items: center; white-space: nowrap; background: transparent; box-shadow: none">
+<span class="mut" style="text-align: center"></span>
+<span style="font-weight: 600">SPX</span>
+<span><span style="color: #a4a49e; display: inline-block; width: 14px">●</span><span style="color: #DCD7BA">ok 2 s</span></span>
+<span class="num" style="color: #DCD7BA">14</span>
+<span><span style="color: #a4a49e; display: inline-block; width: 14px">●</span><span style="color: #DCD7BA">ok 2 s</span></span>
+<span class="num" style="color: #DCD7BA">22</span>
+<span><span style="color: #a4a49e; display: inline-block; width: 14px">●</span><span style="color: #DCD7BA">ok 4 s</span></span>
+<span class="num">0.7</span>
+<span class="num" style="color: #a4a49e">·</span>
+<span class="num mut">936</span>
+<span class="num mut">14:02:09</span>
+<span class="num mut">14:01:26</span>
+<span style="color: #a4a49e; overflow: hidden; text-overflow: ellipsis"></span>
+</div>
+
+<div style="display: grid; grid-template-columns: 28px 84px 92px 48px 92px 48px 92px 48px 44px 56px 72px 72px minmax(0, 1fr); column-gap: 8px; padding: 0 12px; height: 24px; align-items: center; white-space: nowrap; background: transparent; box-shadow: none">
+<span class="mut" style="text-align: center"></span>
+<span style="font-weight: 600">NDX</span>
+<span><span style="color: #a4a49e; display: inline-block; width: 14px">●</span><span style="color: #DCD7BA">ok 1 s</span></span>
+<span class="num" style="color: #DCD7BA">11</span>
+<span><span style="color: #a4a49e; display: inline-block; width: 14px">○</span><span style="color: #a4a49e">off</span></span>
+<span class="num" style="color: #DCD7BA"></span>
+<span><span style="color: #a4a49e; display: inline-block; width: 14px">●</span><span style="color: #DCD7BA">ok 2 s</span></span>
+<span class="num">1.4</span>
+<span class="num" style="color: #a4a49e">·</span>
+<span class="num mut">1291</span>
+<span class="num mut">14:02:10</span>
+<span class="num mut">14:01:53</span>
+<span style="color: #a4a49e; overflow: hidden; text-overflow: ellipsis"></span>
+</div>
+
+<div style="display: grid; grid-template-columns: 28px 84px 92px 48px 92px 48px 92px 48px 44px 56px 72px 72px minmax(0, 1fr); column-gap: 8px; padding: 0 12px; height: 24px; align-items: center; white-space: nowrap; background: transparent; box-shadow: none">
+<span class="mut" style="text-align: center"></span>
+<span style="font-weight: 600">RTY</span>
+<span><span style="color: #a4a49e; display: inline-block; width: 14px">●</span><span style="color: #DCD7BA">ok 1 s</span></span>
+<span class="num" style="color: #DCD7BA">13</span>
+<span><span style="color: #a4a49e; display: inline-block; width: 14px">○</span><span style="color: #a4a49e">off</span></span>
+<span class="num" style="color: #DCD7BA"></span>
+<span><span style="color: #a4a49e; display: inline-block; width: 14px">●</span><span style="color: #DCD7BA">ok 3 s</span></span>
+<span class="num">0.8</span>
+<span class="num" style="color: #a4a49e">·</span>
+<span class="num mut">708</span>
+<span class="num mut">14:02:10</span>
+<span class="num mut">14:01:12</span>
+<span style="color: #a4a49e; overflow: hidden; text-overflow: ellipsis"></span>
+</div>
+
+<div style="display: grid; grid-template-columns: 28px 84px 92px 48px 92px 48px 92px 48px 44px 56px 72px 72px minmax(0, 1fr); column-gap: 8px; padding: 0 12px; height: 24px; align-items: center; white-space: nowrap; background: transparent; box-shadow: none">
+<span class="mut" style="text-align: center"></span>
+<span style="font-weight: 600">UKX</span>
+<span><span style="color: #a4a49e; display: inline-block; width: 14px">●</span><span style="color: #DCD7BA">ok 2 s</span></span>
+<span class="num" style="color: #DCD7BA">15</span>
+<span><span style="color: #a4a49e; display: inline-block; width: 14px">○</span><span style="color: #a4a49e">off</span></span>
+<span class="num" style="color: #DCD7BA"></span>
+<span><span style="color: #a4a49e; display: inline-block; width: 14px">●</span><span style="color: #DCD7BA">ok 4 s</span></span>
+<span class="num">0.9</span>
+<span class="num" style="color: #a4a49e">·</span>
+<span class="num mut">664</span>
+<span class="num mut">14:02:09</span>
+<span class="num mut">14:00:23</span>
+<span style="color: #a4a49e; overflow: hidden; text-overflow: ellipsis"></span>
+</div>
+
+<div style="display: grid; grid-template-columns: 28px 84px 92px 48px 92px 48px 92px 48px 44px 56px 72px 72px minmax(0, 1fr); column-gap: 8px; padding: 0 12px; height: 24px; align-items: center; white-space: nowrap; background: transparent; box-shadow: none">
+<span class="mut" style="text-align: center"></span>
+<span style="font-weight: 600">DAX</span>
+<span><span style="color: #a4a49e; display: inline-block; width: 14px">●</span><span style="color: #DCD7BA">ok 2 s</span></span>
+<span class="num" style="color: #DCD7BA">10</span>
+<span><span style="color: #a4a49e; display: inline-block; width: 14px">○</span><span style="color: #a4a49e">off</span></span>
+<span class="num" style="color: #DCD7BA"></span>
+<span><span style="color: #a4a49e; display: inline-block; width: 14px">●</span><span style="color: #DCD7BA">ok 3 s</span></span>
+<span class="num">1.0</span>
+<span class="num" style="color: #a4a49e">·</span>
+<span class="num mut">773</span>
+<span class="num mut">14:02:09</span>
+<span class="num mut">14:01:32</span>
+<span style="color: #a4a49e; overflow: hidden; text-overflow: ellipsis"></span>
+</div>
+
+<div style="display: grid; grid-template-columns: 28px 84px 92px 48px 92px 48px 92px 48px 44px 56px 72px 72px minmax(0, 1fr); column-gap: 8px; padding: 0 12px; height: 24px; align-items: center; white-space: nowrap; background: transparent; box-shadow: none">
+<span class="mut" style="text-align: center"></span>
+<span style="font-weight: 600">CAC</span>
+<span><span style="color: #a4a49e; display: inline-block; width: 14px">●</span><span style="color: #DCD7BA">ok 2 s</span></span>
+<span class="num" style="color: #DCD7BA">14</span>
+<span><span style="color: #a4a49e; display: inline-block; width: 14px">●</span><span style="color: #DCD7BA">ok 2 s</span></span>
+<span class="num" style="color: #DCD7BA">16</span>
+<span><span style="color: #a4a49e; display: inline-block; width: 14px">●</span><span style="color: #DCD7BA">ok 3 s</span></span>
+<span class="num">1.1</span>
+<span class="num" style="color: #a4a49e">·</span>
+<span class="num mut">1903</span>
+<span class="num mut">14:02:09</span>
+<span class="num mut">14:00:44</span>
+<span style="color: #a4a49e; overflow: hidden; text-overflow: ellipsis"></span>
+</div>
+
+<div style="display: grid; grid-template-columns: 28px 84px 92px 48px 92px 48px 92px 48px 44px 56px 72px 72px minmax(0, 1fr); column-gap: 8px; padding: 0 12px; height: 24px; align-items: center; white-space: nowrap; background: transparent; box-shadow: none">
+<span class="mut" style="text-align: center"></span>
+<span style="font-weight: 600">SMI</span>
+<span><span style="color: #a4a49e; display: inline-block; width: 14px">●</span><span style="color: #DCD7BA">ok 2 s</span></span>
+<span class="num" style="color: #DCD7BA">10</span>
+<span><span style="color: #a4a49e; display: inline-block; width: 14px">○</span><span style="color: #a4a49e">off</span></span>
+<span class="num" style="color: #DCD7BA"></span>
+<span><span style="color: #a4a49e; display: inline-block; width: 14px">●</span><span style="color: #DCD7BA">ok 2 s</span></span>
+<span class="num">0.8</span>
+<span class="num" style="color: #a4a49e">·</span>
+<span class="num mut">1671</span>
+<span class="num mut">14:02:09</span>
+<span class="num mut">14:01:15</span>
+<span style="color: #a4a49e; overflow: hidden; text-overflow: ellipsis"></span>
+</div>
+
+<div style="display: grid; grid-template-columns: 28px 84px 92px 48px 92px 48px 92px 48px 44px 56px 72px 72px minmax(0, 1fr); column-gap: 8px; padding: 0 12px; height: 24px; align-items: center; white-space: nowrap; background: transparent; box-shadow: none">
+<span class="mut" style="text-align: center"></span>
+<span style="font-weight: 600">AEX</span>
+<span><span style="color: #a4a49e; display: inline-block; width: 14px">●</span><span style="color: #DCD7BA">ok 1 s</span></span>
+<span class="num" style="color: #DCD7BA">11</span>
+<span><span style="color: #a4a49e; display: inline-block; width: 14px">●</span><span style="color: #DCD7BA">ok 1 s</span></span>
+<span class="num" style="color: #DCD7BA">10</span>
+<span><span style="color: #a4a49e; display: inline-block; width: 14px">●</span><span style="color: #DCD7BA">ok 2 s</span></span>
+<span class="num">1.5</span>
+<span class="num" style="color: #a4a49e">·</span>
+<span class="num mut">752</span>
+<span class="num mut">14:02:10</span>
+<span class="num mut">14:01:17</span>
+<span style="color: #a4a49e; overflow: hidden; text-overflow: ellipsis"></span>
+</div>
+
+<div style="display: grid; grid-template-columns: 28px 84px 92px 48px 92px 48px 92px 48px 44px 56px 72px 72px minmax(0, 1fr); column-gap: 8px; padding: 0 12px; height: 24px; align-items: center; white-space: nowrap; background: transparent; box-shadow: none">
+<span class="mut" style="text-align: center"></span>
+<span style="font-weight: 600">IBEX</span>
+<span><span style="color: #a4a49e; display: inline-block; width: 14px">●</span><span style="color: #DCD7BA">ok 2 s</span></span>
+<span class="num" style="color: #DCD7BA">7</span>
+<span><span style="color: #a4a49e; display: inline-block; width: 14px">●</span><span style="color: #DCD7BA">ok 2 s</span></span>
+<span class="num" style="color: #DCD7BA">22</span>
+<span><span style="color: #a4a49e; display: inline-block; width: 14px">●</span><span style="color: #DCD7BA">ok 4 s</span></span>
+<span class="num">1.4</span>
+<span class="num" style="color: #a4a49e">·</span>
+<span class="num mut">1816</span>
+<span class="num mut">14:02:09</span>
+<span class="num mut">14:01:47</span>
+<span style="color: #a4a49e; overflow: hidden; text-overflow: ellipsis"></span>
+</div>
+
+<div style="display: grid; grid-template-columns: 28px 84px 92px 48px 92px 48px 92px 48px 44px 56px 72px 72px minmax(0, 1fr); column-gap: 8px; padding: 0 12px; height: 24px; align-items: center; white-space: nowrap; background: transparent; box-shadow: none">
+<span class="mut" style="text-align: center"></span>
+<span style="font-weight: 600">FTSEMIB</span>
+<span><span style="color: #a4a49e; display: inline-block; width: 14px">●</span><span style="color: #DCD7BA">ok 1 s</span></span>
+<span class="num" style="color: #DCD7BA">9</span>
+<span><span style="color: #a4a49e; display: inline-block; width: 14px">○</span><span style="color: #a4a49e">off</span></span>
+<span class="num" style="color: #DCD7BA"></span>
+<span><span style="color: #a4a49e; display: inline-block; width: 14px">●</span><span style="color: #DCD7BA">ok 2 s</span></span>
+<span class="num">0.3</span>
+<span class="num" style="color: #a4a49e">·</span>
+<span class="num mut">1386</span>
+<span class="num mut">14:02:10</span>
+<span class="num mut">14:00:46</span>
+<span style="color: #a4a49e; overflow: hidden; text-overflow: ellipsis"></span>
+</div>
+
+<div style="display: grid; grid-template-columns: 28px 84px 92px 48px 92px 48px 92px 48px 44px 56px 72px 72px minmax(0, 1fr); column-gap: 8px; padding: 0 12px; height: 24px; align-items: center; white-space: nowrap; background: transparent; box-shadow: none">
+<span class="mut" style="text-align: center"></span>
+<span style="font-weight: 600">OMX</span>
+<span><span style="color: #a4a49e; display: inline-block; width: 14px">●</span><span style="color: #DCD7BA">ok 3 s</span></span>
+<span class="num" style="color: #DCD7BA">9</span>
+<span><span style="color: #a4a49e; display: inline-block; width: 14px">●</span><span style="color: #DCD7BA">ok 3 s</span></span>
+<span class="num" style="color: #DCD7BA">22</span>
+<span><span style="color: #a4a49e; display: inline-block; width: 14px">●</span><span style="color: #DCD7BA">ok 2 s</span></span>
+<span class="num">0.7</span>
+<span class="num" style="color: #a4a49e">·</span>
+<span class="num mut">1830</span>
+<span class="num mut">14:02:08</span>
+<span class="num mut">14:00:33</span>
+<span style="color: #a4a49e; overflow: hidden; text-overflow: ellipsis"></span>
+</div>
+
+<div style="display: grid; grid-template-columns: 28px 84px 92px 48px 92px 48px 92px 48px 44px 56px 72px 72px minmax(0, 1fr); column-gap: 8px; padding: 0 12px; height: 24px; align-items: center; white-space: nowrap; background: transparent; box-shadow: none">
+<span class="mut" style="text-align: center"></span>
+<span style="font-weight: 600">SX7E</span>
+<span><span style="color: #a4a49e; display: inline-block; width: 14px">●</span><span style="color: #DCD7BA">ok 3 s</span></span>
+<span class="num" style="color: #DCD7BA">14</span>
+<span><span style="color: #a4a49e; display: inline-block; width: 14px">○</span><span style="color: #a4a49e">off</span></span>
+<span class="num" style="color: #DCD7BA"></span>
+<span><span style="color: #a4a49e; display: inline-block; width: 14px">●</span><span style="color: #DCD7BA">ok 4 s</span></span>
+<span class="num">0.3</span>
+<span class="num" style="color: #a4a49e">·</span>
+<span class="num mut">1840</span>
+<span class="num mut">14:02:08</span>
+<span class="num mut">14:00:57</span>
+<span style="color: #a4a49e; overflow: hidden; text-overflow: ellipsis"></span>
+</div>
+
+<div style="display: grid; grid-template-columns: 28px 84px 92px 48px 92px 48px 92px 48px 44px 56px 72px 72px minmax(0, 1fr); column-gap: 8px; padding: 0 12px; height: 24px; align-items: center; white-space: nowrap; background: transparent; box-shadow: none">
+<span class="mut" style="text-align: center"></span>
+<span style="font-weight: 600">SXXP</span>
+<span><span style="color: #a4a49e; display: inline-block; width: 14px">●</span><span style="color: #DCD7BA">ok 3 s</span></span>
+<span class="num" style="color: #DCD7BA">9</span>
+<span><span style="color: #a4a49e; display: inline-block; width: 14px">●</span><span style="color: #DCD7BA">ok 3 s</span></span>
+<span class="num" style="color: #DCD7BA">11</span>
+<span><span style="color: #a4a49e; display: inline-block; width: 14px">●</span><span style="color: #DCD7BA">ok 2 s</span></span>
+<span class="num">1.0</span>
+<span class="num" style="color: #a4a49e">·</span>
+<span class="num mut">483</span>
+<span class="num mut">14:02:08</span>
+<span class="num mut">14:01:44</span>
+<span style="color: #a4a49e; overflow: hidden; text-overflow: ellipsis"></span>
+</div>
+
+<div style="display: grid; grid-template-columns: 28px 84px 92px 48px 92px 48px 92px 48px 44px 56px 72px 72px minmax(0, 1fr); column-gap: 8px; padding: 0 12px; height: 24px; align-items: center; white-space: nowrap; background: transparent; box-shadow: none">
+<span class="mut" style="text-align: center"></span>
+<span style="font-weight: 600">HSCEI</span>
+<span><span style="color: #a4a49e; display: inline-block; width: 14px">●</span><span style="color: #DCD7BA">ok 2 s</span></span>
+<span class="num" style="color: #DCD7BA">6</span>
+<span><span style="color: #a4a49e; display: inline-block; width: 14px">●</span><span style="color: #DCD7BA">ok 2 s</span></span>
+<span class="num" style="color: #DCD7BA">9</span>
+<span><span style="color: #a4a49e; display: inline-block; width: 14px">●</span><span style="color: #DCD7BA">ok 4 s</span></span>
+<span class="num">0.5</span>
+<span class="num" style="color: #a4a49e">·</span>
+<span class="num mut">1500</span>
+<span class="num mut">14:02:09</span>
+<span class="num mut">14:01:11</span>
+<span style="color: #a4a49e; overflow: hidden; text-overflow: ellipsis"></span>
+</div>
+
+<div style="display: grid; grid-template-columns: 28px 84px 92px 48px 92px 48px 92px 48px 44px 56px 72px 72px minmax(0, 1fr); column-gap: 8px; padding: 0 12px; height: 24px; align-items: center; white-space: nowrap; background: transparent; box-shadow: none">
+<span class="mut" style="text-align: center"></span>
+<span style="font-weight: 600">TPX</span>
+<span><span style="color: #a4a49e; display: inline-block; width: 14px">●</span><span style="color: #DCD7BA">ok 3 s</span></span>
+<span class="num" style="color: #DCD7BA">19</span>
+<span><span style="color: #a4a49e; display: inline-block; width: 14px">●</span><span style="color: #DCD7BA">ok 3 s</span></span>
+<span class="num" style="color: #DCD7BA">23</span>
+<span><span style="color: #a4a49e; display: inline-block; width: 14px">●</span><span style="color: #DCD7BA">ok 4 s</span></span>
+<span class="num">0.8</span>
+<span class="num" style="color: #a4a49e">·</span>
+<span class="num mut">797</span>
+<span class="num mut">14:02:08</span>
+<span class="num mut">14:01:53</span>
+<span style="color: #a4a49e; overflow: hidden; text-overflow: ellipsis"></span>
+</div>
+
+<div style="display: grid; grid-template-columns: 28px 84px 92px 48px 92px 48px 92px 48px 44px 56px 72px 72px minmax(0, 1fr); column-gap: 8px; padding: 0 12px; height: 24px; align-items: center; white-space: nowrap; background: transparent; box-shadow: none">
+<span class="mut" style="text-align: center"></span>
+<span style="font-weight: 600">KOSPI2</span>
+<span><span style="color: #a4a49e; display: inline-block; width: 14px">●</span><span style="color: #DCD7BA">ok 1 s</span></span>
+<span class="num" style="color: #DCD7BA">11</span>
+<span><span style="color: #a4a49e; display: inline-block; width: 14px">○</span><span style="color: #a4a49e">off</span></span>
+<span class="num" style="color: #DCD7BA"></span>
+<span><span style="color: #a4a49e; display: inline-block; width: 14px">●</span><span style="color: #DCD7BA">ok 4 s</span></span>
+<span class="num">1.0</span>
+<span class="num" style="color: #a4a49e">·</span>
+<span class="num mut">962</span>
+<span class="num mut">14:02:10</span>
+<span class="num mut">14:01:46</span>
+<span style="color: #a4a49e; overflow: hidden; text-overflow: ellipsis"></span>
+</div>
+
+<div style="display: grid; grid-template-columns: 28px 84px 92px 48px 92px 48px 92px 48px 44px 56px 72px 72px minmax(0, 1fr); column-gap: 8px; padding: 0 12px; height: 24px; align-items: center; white-space: nowrap; background: transparent; box-shadow: none">
+<span class="mut" style="text-align: center"></span>
+<span style="font-weight: 600">TWSE</span>
+<span><span style="color: #a4a49e; display: inline-block; width: 14px">●</span><span style="color: #DCD7BA">ok 3 s</span></span>
+<span class="num" style="color: #DCD7BA">11</span>
+<span><span style="color: #a4a49e; display: inline-block; width: 14px">○</span><span style="color: #a4a49e">off</span></span>
+<span class="num" style="color: #DCD7BA"></span>
+<span><span style="color: #a4a49e; display: inline-block; width: 14px">●</span><span style="color: #DCD7BA">ok 2 s</span></span>
+<span class="num">0.7</span>
+<span class="num" style="color: #a4a49e">·</span>
+<span class="num mut">1976</span>
+<span class="num mut">14:02:08</span>
+<span class="num mut">14:01:40</span>
+<span style="color: #a4a49e; overflow: hidden; text-overflow: ellipsis"></span>
+</div>
+
+<div style="display: grid; grid-template-columns: 28px 84px 92px 48px 92px 48px 92px 48px 44px 56px 72px 72px minmax(0, 1fr); column-gap: 8px; padding: 0 12px; height: 24px; align-items: center; white-space: nowrap; background: transparent; box-shadow: none">
+<span class="mut" style="text-align: center"></span>
+<span style="font-weight: 600">AS51</span>
+<span><span style="color: #a4a49e; display: inline-block; width: 14px">●</span><span style="color: #DCD7BA">ok 3 s</span></span>
+<span class="num" style="color: #DCD7BA">8</span>
+<span><span style="color: #a4a49e; display: inline-block; width: 14px">●</span><span style="color: #DCD7BA">ok 3 s</span></span>
+<span class="num" style="color: #DCD7BA">18</span>
+<span><span style="color: #a4a49e; display: inline-block; width: 14px">●</span><span style="color: #DCD7BA">ok 2 s</span></span>
+<span class="num">0.9</span>
+<span class="num" style="color: #a4a49e">·</span>
+<span class="num mut">1291</span>
+<span class="num mut">14:02:08</span>
+<span class="num mut">14:01:56</span>
+<span style="color: #a4a49e; overflow: hidden; text-overflow: ellipsis"></span>
+</div>
+
+<div style="display: grid; grid-template-columns: 28px 84px 92px 48px 92px 48px 92px 48px 44px 56px 72px 72px minmax(0, 1fr); column-gap: 8px; padding: 0 12px; height: 24px; align-items: center; white-space: nowrap; background: transparent; box-shadow: none">
+<span class="mut" style="text-align: center"></span>
+<span style="font-weight: 600">NIFTY</span>
+<span><span style="color: #a4a49e; display: inline-block; width: 14px">●</span><span style="color: #DCD7BA">ok 1 s</span></span>
+<span class="num" style="color: #DCD7BA">12</span>
+<span><span style="color: #a4a49e; display: inline-block; width: 14px">●</span><span style="color: #DCD7BA">ok 1 s</span></span>
+<span class="num" style="color: #DCD7BA">10</span>
+<span><span style="color: #a4a49e; display: inline-block; width: 14px">●</span><span style="color: #DCD7BA">ok 3 s</span></span>
+<span class="num">0.9</span>
+<span class="num" style="color: #a4a49e">·</span>
+<span class="num mut">1298</span>
+<span class="num mut">14:02:10</span>
+<span class="num mut">14:01:47</span>
+<span style="color: #a4a49e; overflow: hidden; text-overflow: ellipsis"></span>
+</div>
+
+<div style="display: grid; grid-template-columns: 28px 84px 92px 48px 92px 48px 92px 48px 44px 56px 72px 72px minmax(0, 1fr); column-gap: 8px; padding: 0 12px; height: 24px; align-items: center; white-space: nowrap; background: transparent; box-shadow: none">
+<span class="mut" style="text-align: center"></span>
+<span style="font-weight: 600">IBOV</span>
+<span><span style="color: #a4a49e; display: inline-block; width: 14px">●</span><span style="color: #DCD7BA">ok 3 s</span></span>
+<span class="num" style="color: #DCD7BA">6</span>
+<span><span style="color: #a4a49e; display: inline-block; width: 14px">○</span><span style="color: #a4a49e">off</span></span>
+<span class="num" style="color: #DCD7BA"></span>
+<span><span style="color: #a4a49e; display: inline-block; width: 14px">●</span><span style="color: #DCD7BA">ok 2 s</span></span>
+<span class="num">1.0</span>
+<span class="num" style="color: #a4a49e">·</span>
+<span class="num mut">724</span>
+<span class="num mut">14:02:08</span>
+<span class="num mut">14:01:24</span>
+<span style="color: #a4a49e; overflow: hidden; text-overflow: ellipsis"></span>
+</div>
+
+<div style="display: grid; grid-template-columns: 28px 84px 92px 48px 92px 48px 92px 48px 44px 56px 72px 72px minmax(0, 1fr); column-gap: 8px; padding: 0 12px; height: 24px; align-items: center; white-space: nowrap; background: transparent; box-shadow: none">
+<span class="mut" style="text-align: center"></span>
+<span style="font-weight: 600">SPTSX60</span>
+<span><span style="color: #a4a49e; display: inline-block; width: 14px">●</span><span style="color: #DCD7BA">ok 2 s</span></span>
+<span class="num" style="color: #DCD7BA">12</span>
+<span><span style="color: #a4a49e; display: inline-block; width: 14px">○</span><span style="color: #a4a49e">off</span></span>
+<span class="num" style="color: #DCD7BA"></span>
+<span><span style="color: #a4a49e; display: inline-block; width: 14px">●</span><span style="color: #DCD7BA">ok 2 s</span></span>
+<span class="num">1.2</span>
+<span class="num" style="color: #a4a49e">·</span>
+<span class="num mut">1716</span>
+<span class="num mut">14:02:09</span>
+<span class="num mut">14:01:54</span>
+<span style="color: #a4a49e; overflow: hidden; text-overflow: ellipsis"></span>
+</div>
+
+<div style="display: grid; grid-template-columns: 28px 84px 92px 48px 92px 48px 92px 48px 44px 56px 72px 72px minmax(0, 1fr); column-gap: 8px; padding: 0 12px; height: 24px; align-items: center; white-space: nowrap; background: transparent; box-shadow: none">
+<span class="mut" style="text-align: center"></span>
+<span style="font-weight: 600">MXEF</span>
+<span><span style="color: #a4a49e; display: inline-block; width: 14px">●</span><span style="color: #DCD7BA">ok 3 s</span></span>
+<span class="num" style="color: #DCD7BA">6</span>
+<span><span style="color: #a4a49e; display: inline-block; width: 14px">●</span><span style="color: #DCD7BA">ok 3 s</span></span>
+<span class="num" style="color: #DCD7BA">20</span>
+<span><span style="color: #a4a49e; display: inline-block; width: 14px">●</span><span style="color: #DCD7BA">ok 3 s</span></span>
+<span class="num">1.2</span>
+<span class="num" style="color: #a4a49e">·</span>
+<span class="num mut">1837</span>
+<span class="num mut">14:02:08</span>
+<span class="num mut">14:00:16</span>
+<span style="color: #a4a49e; overflow: hidden; text-overflow: ellipsis"></span>
+</div>
+
+<div style="display: grid; grid-template-columns: 28px 84px 92px 48px 92px 48px 92px 48px 44px 56px 72px 72px minmax(0, 1fr); column-gap: 8px; padding: 0 12px; height: 24px; align-items: center; white-space: nowrap; background: transparent; box-shadow: none">
+<span class="mut" style="text-align: center"></span>
+<span style="font-weight: 600">MXEA</span>
+<span><span style="color: #a4a49e; display: inline-block; width: 14px">●</span><span style="color: #DCD7BA">ok 1 s</span></span>
+<span class="num" style="color: #DCD7BA">7</span>
+<span><span style="color: #a4a49e; display: inline-block; width: 14px">○</span><span style="color: #a4a49e">off</span></span>
+<span class="num" style="color: #DCD7BA"></span>
+<span><span style="color: #a4a49e; display: inline-block; width: 14px">●</span><span style="color: #DCD7BA">ok 2 s</span></span>
+<span class="num">1.0</span>
+<span class="num" style="color: #a4a49e">·</span>
+<span class="num mut">1913</span>
+<span class="num mut">14:02:10</span>
+<span class="num mut">14:00:16</span>
+<span style="color: #a4a49e; overflow: hidden; text-overflow: ellipsis"></span>
+</div>
+
+<div style="display: grid; grid-template-columns: 28px 84px 92px 48px 92px 48px 92px 48px 44px 56px 72px 72px minmax(0, 1fr); column-gap: 8px; padding: 0 12px; height: 24px; align-items: center; white-space: nowrap; background: transparent; box-shadow: none">
+<span class="mut" style="text-align: center"></span>
+<span style="font-weight: 600">DJI</span>
+<span><span style="color: #a4a49e; display: inline-block; width: 14px">●</span><span style="color: #DCD7BA">ok 3 s</span></span>
+<span class="num" style="color: #DCD7BA">9</span>
+<span><span style="color: #a4a49e; display: inline-block; width: 14px">○</span><span style="color: #a4a49e">off</span></span>
+<span class="num" style="color: #DCD7BA"></span>
+<span><span style="color: #a4a49e; display: inline-block; width: 14px">●</span><span style="color: #DCD7BA">ok 3 s</span></span>
+<span class="num">1.5</span>
+<span class="num" style="color: #a4a49e">·</span>
+<span class="num mut">1076</span>
+<span class="num mut">14:02:08</span>
+<span class="num mut">14:01:47</span>
+<span style="color: #a4a49e; overflow: hidden; text-overflow: ellipsis"></span>
+</div>
+
+<div style="display: grid; grid-template-columns: 28px 84px 92px 48px 92px 48px 92px 48px 44px 56px 72px 72px minmax(0, 1fr); column-gap: 8px; padding: 0 12px; height: 24px; align-items: center; white-space: nowrap; background: transparent; box-shadow: none">
+<span class="mut" style="text-align: center"></span>
+<span style="font-weight: 600">SOX</span>
+<span><span style="color: #a4a49e; display: inline-block; width: 14px">‖</span><span style="color: #a4a49e">paused</span></span>
+<span class="num" style="color: #DCD7BA">6</span>
+<span><span style="color: #a4a49e; display: inline-block; width: 14px">○</span><span style="color: #a4a49e">off</span></span>
+<span class="num" style="color: #DCD7BA"></span>
+<span><span style="color: #a4a49e; display: inline-block; width: 14px">‖</span><span style="color: #a4a49e">paused</span></span>
+<span class="num">1.3</span>
+<span class="num" style="color: #a4a49e">·</span>
+<span class="num mut">1958</span>
+<span class="num mut">14:02:09</span>
+<span class="num mut">14:00:55</span>
+<span style="color: #a4a49e; overflow: hidden; text-overflow: ellipsis">Paused by mch 11:40</span>
+</div>
+
+<div style="display: grid; grid-template-columns: 28px 84px 92px 48px 92px 48px 92px 48px 44px 56px 72px 72px minmax(0, 1fr); column-gap: 8px; padding: 0 12px; height: 24px; align-items: center; white-space: nowrap; background: transparent; box-shadow: none">
+<span class="mut" style="text-align: center"></span>
+<span style="font-weight: 600">SX6E</span>
+<span><span style="color: #a4a49e; display: inline-block; width: 14px">●</span><span style="color: #DCD7BA">ok 1 s</span></span>
+<span class="num" style="color: #DCD7BA">8</span>
+<span><span style="color: #a4a49e; display: inline-block; width: 14px">●</span><span style="color: #DCD7BA">ok 1 s</span></span>
+<span class="num" style="color: #DCD7BA">17</span>
+<span><span style="color: #a4a49e; display: inline-block; width: 14px">●</span><span style="color: #DCD7BA">ok 2 s</span></span>
+<span class="num">0.4</span>
+<span class="num" style="color: #a4a49e">·</span>
+<span class="num mut">836</span>
+<span class="num mut">14:02:10</span>
+<span class="num mut">14:01:37</span>
+<span style="color: #a4a49e; overflow: hidden; text-overflow: ellipsis"></span>
+</div>
+
+<div style="display: grid; grid-template-columns: 28px 84px 92px 48px 92px 48px 92px 48px 44px 56px 72px 72px minmax(0, 1fr); column-gap: 8px; padding: 0 12px; height: 24px; align-items: center; white-space: nowrap; background: transparent; box-shadow: none">
+<span class="mut" style="text-align: center"></span>
+<span style="font-weight: 600">SXEP</span>
+<span><span style="color: #a4a49e; display: inline-block; width: 14px">●</span><span style="color: #DCD7BA">ok 3 s</span></span>
+<span class="num" style="color: #DCD7BA">7</span>
+<span><span style="color: #a4a49e; display: inline-block; width: 14px">●</span><span style="color: #DCD7BA">ok 3 s</span></span>
+<span class="num" style="color: #DCD7BA">14</span>
+<span><span style="color: #a4a49e; display: inline-block; width: 14px">●</span><span style="color: #DCD7BA">ok 2 s</span></span>
+<span class="num">0.3</span>
+<span class="num" style="color: #a4a49e">·</span>
+<span class="num mut">409</span>
+<span class="num mut">14:02:08</span>
+<span class="num mut">14:00:14</span>
+<span style="color: #a4a49e; overflow: hidden; text-overflow: ellipsis"></span>
+</div>
+
+<div style="display: grid; grid-template-columns: 28px 84px 92px 48px 92px 48px 92px 48px 44px 56px 72px 72px minmax(0, 1fr); column-gap: 8px; padding: 0 12px; height: 24px; align-items: center; white-space: nowrap; background: transparent; box-shadow: none">
+<span class="mut" style="text-align: center"></span>
+<span style="font-weight: 600">NKY400</span>
+<span><span style="color: #a4a49e; display: inline-block; width: 14px">●</span><span style="color: #DCD7BA">ok 3 s</span></span>
+<span class="num" style="color: #DCD7BA">16</span>
+<span><span style="color: #a4a49e; display: inline-block; width: 14px">○</span><span style="color: #a4a49e">off</span></span>
+<span class="num" style="color: #DCD7BA"></span>
+<span><span style="color: #a4a49e; display: inline-block; width: 14px">●</span><span style="color: #DCD7BA">ok 4 s</span></span>
+<span class="num">0.8</span>
+<span class="num" style="color: #a4a49e">·</span>
+<span class="num mut">1767</span>
+<span class="num mut">14:02:08</span>
+<span class="num mut">14:01:49</span>
+<span style="color: #a4a49e; overflow: hidden; text-overflow: ellipsis"></span>
+</div>
+
+</div>
+</div>
+
+<div style="flex-grow: 1; min-width: 0; display: flex; flex-direction: column; background: #1F1F28">
+<div style="height: 32px; box-sizing: border-box; padding: 0 12px; display: flex; align-items: center; gap: 8px; border-bottom: 1px solid #363646; flex-shrink: 0; white-space: nowrap">
+<span style="font-weight: 600">SX5E</span>
+<span class="mut">Euro Stoxx 50 · profile Major indices · 14 expiries</span>
+<span style="flex-grow: 1"></span>
+<button type="button">Open cockpit <kbd>enter</kbd></button>
+</div>
+
+<div style="padding: 12px; display: flex; flex-direction: column; gap: 4px; border-bottom: 1px solid #363646">
+<span class="cap">Jobs</span>
+<div style="display: grid; grid-template-columns: 72px 84px 64px 52px minmax(0, 1fr); column-gap: 8px; row-gap: 4px; align-items: center; white-space: nowrap">
+<span>CVI</span><span><span style="color: #a4a49e; display: inline-block; width: 14px">●</span>ok</span><span class="num mut">14:02:09</span><span class="num mut">38 ms</span><span class="mut">14 expiries · rmse 31 bp</span>
+<span>Quartic</span><span><span style="color: #E6C384; display: inline-block; width: 14px">◐</span><span style="color: #E6C384">stale 48 s</span></span><span class="num mut">14:01:21</span><span class="num mut">52 ms</span><span class="mut">waiting for quotes</span>
+<span>Box / Repo</span><span><span style="color: #a4a49e; display: inline-block; width: 14px">●</span>ok</span><span class="num mut">14:02:07</span><span class="num mut">6 ms</span><span class="mut">resid 0.9 bp</span>
+</div>
+</div>
+
+<div style="padding: 12px; display: flex; flex-direction: column; gap: 8px; border-bottom: 1px solid #363646">
+<div style="display: flex; align-items: center; gap: 8px; white-space: nowrap">
+<span class="cap">Term structure · CVI</span>
+<span style="flex-grow: 1"></span>
+<div style="display: flex; border: 1px solid #54546D; border-radius: 4px; overflow: hidden; height: 18px; font-size: 11px">
+<span style="padding: 0 8px; line-height: 18px; background: #2D4F67">ATM vol</span>
+<span style="padding: 0 8px; line-height: 18px; color: #a4a49e; border-left: 1px solid #54546D">Skew</span>
+<span style="padding: 0 8px; line-height: 18px; color: #a4a49e; border-left: 1px solid #54546D">RMSE</span>
+</div>
+</div>
+<div style="position: relative; width: 396px; height: 150px">
+<svg width="396" height="150" viewBox="0 0 396 150" style="position: absolute; left: 0; top: 0" role="img" aria-label="ATM vol by expiry, fit against market">
+<path d="M34 12H386M34 66H386M34 120H386" stroke="#363646" stroke-width="1" fill="none"></path>
+<path d="M34.0 110.7L52.6 105.3L63.6 101.2L73.0 97.4L97.2 86.3L116.5 77.1L133.0 69.4L160.9 57.7L184.7 49.5L224.8 39.9L258.8 35.2L288.7 33.0L340.9 31.4L386.0 31.0" stroke="#DCD7BA" stroke-width="1.5" fill="none"></path>
+<path d="M31.0 110.9a3 3 0 1 0 6 0a3 3 0 1 0 -6 0M49.6 105.3a3 3 0 1 0 6 0a3 3 0 1 0 -6 0M60.6 99.5a3 3 0 1 0 6 0a3 3 0 1 0 -6 0M113.5 75.3a3 3 0 1 0 6 0a3 3 0 1 0 -6 0M130.0 70.0a3 3 0 1 0 6 0a3 3 0 1 0 -6 0M157.9 59.3a3 3 0 1 0 6 0a3 3 0 1 0 -6 0M181.7 50.1a3 3 0 1 0 6 0a3 3 0 1 0 -6 0M221.8 38.4a3 3 0 1 0 6 0a3 3 0 1 0 -6 0M255.8 34.4a3 3 0 1 0 6 0a3 3 0 1 0 -6 0M285.7 32.1a3 3 0 1 0 6 0a3 3 0 1 0 -6 0M337.9 29.7a3 3 0 1 0 6 0a3 3 0 1 0 -6 0M383.0 29.9a3 3 0 1 0 6 0a3 3 0 1 0 -6 0" stroke="#7FB4CA" stroke-width="1.25" fill="#1F1F28"></path>
+<path d="M70.0 86.1a3 3 0 1 0 6 0a3 3 0 1 0 -6 0M94.2 96.1a3 3 0 1 0 6 0a3 3 0 1 0 -6 0" stroke="#E6C384" stroke-width="1.5" fill="none"></path>
+</svg>
+<span class="num mut" style="position: absolute; left: 0; top: 8px">21</span>
+<span class="num mut" style="position: absolute; left: 0; top: 62px">19</span>
+<span class="num mut" style="position: absolute; left: 0; top: 116px">17</span>
+<span class="cap" style="position: absolute; left: 30px; top: 136px">Dec26</span>
+<span class="cap" style="position: absolute; left: 196px; top: 136px">Dec28</span>
+<span class="cap" style="position: absolute; right: 0; top: 136px">Dec35</span>
+<span style="position: absolute; left: 236px; top: 22px; font-size: 11px; color: #DCD7BA">— fit <span style="color: #7FB4CA">○ market</span> <span style="color: #E6C384">○ off by &gt; 30 bp</span></span>
+</div>
+</div>
+
+<div style="padding: 12px 12px 4px; display: flex; flex-direction: column; gap: 4px; border-bottom: 1px solid #363646">
+<div style="display: grid; grid-template-columns: 56px 44px 56px 56px 56px minmax(0, 1fr); column-gap: 8px; height: 18px; align-items: center">
+<span class="cap">Expiry</span><span class="cap" style="text-align: right">Days</span><span class="cap" style="text-align: right">RMSE bp</span><span class="cap" style="text-align: right">Arb</span><span class="cap" style="text-align: right">Quotes</span><span class="cap" style="text-align: right">Updated</span>
+</div>
+
+<div style="display: grid; grid-template-columns: 56px 44px 56px 56px 56px minmax(0, 1fr); column-gap: 8px; height: 20px; align-items: center; white-space: nowrap">
+<span>Dec26</span><span class="num mut">24</span><span class="num" style="color: #DCD7BA">9</span><span class="num" style="color: #E6C384"></span><span class="num mut">153</span><span class="num mut">14:02:09</span>
+</div>
+
+<div style="display: grid; grid-template-columns: 56px 44px 56px 56px 56px minmax(0, 1fr); column-gap: 8px; height: 20px; align-items: center; white-space: nowrap">
+<span>Jan27</span><span class="num mut">59</span><span class="num" style="color: #DCD7BA">11</span><span class="num" style="color: #E6C384"></span><span class="num mut">144</span><span class="num mut">14:02:09</span>
+</div>
+
+<div style="display: grid; grid-template-columns: 56px 44px 56px 56px 56px minmax(0, 1fr); column-gap: 8px; height: 20px; align-items: center; white-space: nowrap">
+<span>Feb27</span><span class="num mut">87</span><span class="num" style="color: #DCD7BA">14</span><span class="num" style="color: #E6C384"></span><span class="num mut">133</span><span class="num mut">14:02:09</span>
+</div>
+
+<div style="display: grid; grid-template-columns: 56px 44px 56px 56px 56px minmax(0, 1fr); column-gap: 8px; height: 20px; align-items: center; white-space: nowrap">
+<span>Mar27</span><span class="num mut">115</span><span class="num" style="color: #E6C384">44</span><span class="num" style="color: #E6C384">1 B</span><span class="num mut">127</span><span class="num mut">14:02:09</span>
+</div>
+
+<div style="display: grid; grid-template-columns: 56px 44px 56px 56px 56px minmax(0, 1fr); column-gap: 8px; height: 20px; align-items: center; white-space: nowrap">
+<span>Jun27</span><span class="num mut">206</span><span class="num" style="color: #E6C384">38</span><span class="num" style="color: #E6C384">1 B</span><span class="num mut">122</span><span class="num mut">14:02:09</span>
+</div>
+
+<div style="display: grid; grid-template-columns: 56px 44px 56px 56px 56px minmax(0, 1fr); column-gap: 8px; height: 20px; align-items: center; white-space: nowrap">
+<span>Sep27</span><span class="num mut">297</span><span class="num" style="color: #DCD7BA">12</span><span class="num" style="color: #E6C384"></span><span class="num mut">115</span><span class="num mut">14:02:09</span>
+</div>
+
+<div style="display: grid; grid-template-columns: 56px 44px 56px 56px 56px minmax(0, 1fr); column-gap: 8px; height: 20px; align-items: center; white-space: nowrap">
+<span>Dec27</span><span class="num mut">388</span><span class="num" style="color: #DCD7BA">20</span><span class="num" style="color: #E6C384"></span><span class="num mut">109</span><span class="num mut">14:02:09</span>
+</div>
+
+<div style="display: grid; grid-template-columns: 56px 44px 56px 56px 56px minmax(0, 1fr); column-gap: 8px; height: 20px; align-items: center; white-space: nowrap">
+<span>Jun28</span><span class="num mut">570</span><span class="num" style="color: #DCD7BA">16</span><span class="num" style="color: #E6C384"></span><span class="num mut">105</span><span class="num mut">14:02:09</span>
+</div>
+
+<div style="display: grid; grid-template-columns: 56px 44px 56px 56px 56px minmax(0, 1fr); column-gap: 8px; height: 20px; align-items: center; white-space: nowrap">
+<span>Dec28</span><span class="num mut">752</span><span class="num" style="color: #DCD7BA">13</span><span class="num" style="color: #E6C384"></span><span class="num mut">97</span><span class="num mut">14:02:09</span>
+</div>
+
+<div style="display: grid; grid-template-columns: 56px 44px 56px 56px 56px minmax(0, 1fr); column-gap: 8px; height: 20px; align-items: center; white-space: nowrap">
+<span>Dec29</span><span class="num mut">1117</span><span class="num" style="color: #DCD7BA">18</span><span class="num" style="color: #E6C384"></span><span class="num mut">90</span><span class="num mut">14:02:09</span>
+</div>
+
+<div style="display: grid; grid-template-columns: 56px 44px 56px 56px 56px minmax(0, 1fr); column-gap: 8px; height: 20px; align-items: center; white-space: nowrap">
+<span>Dec30</span><span class="num mut">1482</span><span class="num" style="color: #DCD7BA">22</span><span class="num" style="color: #E6C384"></span><span class="num mut">85</span><span class="num mut">14:02:09</span>
+</div>
+
+<div style="display: grid; grid-template-columns: 56px 44px 56px 56px 56px minmax(0, 1fr); column-gap: 8px; height: 20px; align-items: center; white-space: nowrap">
+<span>Dec31</span><span class="num mut">1847</span><span class="num" style="color: #DCD7BA">19</span><span class="num" style="color: #E6C384"></span><span class="num mut">81</span><span class="num mut">14:02:09</span>
+</div>
+
+<div style="display: grid; grid-template-columns: 56px 44px 56px 56px 56px minmax(0, 1fr); column-gap: 8px; height: 20px; align-items: center; white-space: nowrap">
+<span>Dec33</span><span class="num mut">2578</span><span class="num" style="color: #DCD7BA">26</span><span class="num" style="color: #E6C384"></span><span class="num mut">73</span><span class="num mut">14:02:09</span>
+</div>
+
+<div style="display: grid; grid-template-columns: 56px 44px 56px 56px 56px minmax(0, 1fr); column-gap: 8px; height: 20px; align-items: center; white-space: nowrap">
+<span>Dec35</span><span class="num mut">3308</span><span class="num" style="color: #DCD7BA">24</span><span class="num" style="color: #E6C384"></span><span class="num mut">69</span><span class="num mut">14:02:09</span>
+</div>
+
+</div>
+
+<div style="padding: 12px; display: flex; flex-direction: column; gap: 4px; min-height: 0">
+<span class="cap">Recent</span>
+<div style="display: grid; grid-template-columns: 56px minmax(0, 1fr); column-gap: 8px; row-gap: 4px; white-space: nowrap">
+<span class="num mut" style="text-align: left">14:02:09</span><span>CVI fit · 14 expiries · 38 ms</span>
+<span class="num mut" style="text-align: left">14:02:09</span><span style="color: #E6C384">Arbitrage check · 2 butterfly · Mar27, Jun27 · upload held</span>
+<span class="num mut" style="text-align: left">14:01:21</span><span style="color: #E6C384">Quartic · no new quotes for 48 s</span>
+<span class="num mut" style="text-align: left">13:58:02</span><span>Uploaded CVI to prod</span>
+</div>
+</div>
+</div>
+</div>
+
+<div style="height: 24px; box-sizing: border-box; padding: 0 12px; display: flex; align-items: center; gap: 14px; border-top: 1px solid #363646; font-size: 11px; color: #a4a49e; white-space: nowrap; flex-shrink: 0">
+<span><kbd>j k</kbd> move</span>
+<span><kbd>enter</kbd> open cockpit</span>
+<span><kbd>space</kbd> select</span>
+<span><kbd>r</kbd> run now</span>
+<span><kbd>p</kbd> pause</span>
+<span><kbd>e</kbd> jobs…</span>
+<span><kbd>s</kbd> sort</span>
+<span><kbd>c</kbd> columns…</span>
+<span><kbd>i</kbd> inspector</span>
+<span><kbd>/</kbd> filter</span>
+<span><kbd>t</kbd> as of…</span>
+<span style="flex-grow: 1"></span>
+<span>SX5E · CVI ok · Quartic stale · upload held by arbitrage check</span>
+</div>
+</div>
+</body>
+</html>

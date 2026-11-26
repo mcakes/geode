@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>K · As-of control, Scan in replay, connection states</title>
+<style>
+body{margin:0}
+a{color:#a4a49e}a:hover{color:#DCD7BA}
+kbd{font-family:'SF Mono',Menlo,monospace;font-size:10px;padding:0 4px;border:1px solid #54546D;border-radius:3px;background:#2A2A37;color:#DCD7BA}
+button{font:inherit;color:inherit;background:#2A2A37;border:1px solid #54546D;border-radius:4px;height:20px;padding:0 8px;white-space:nowrap}
+.num{font-family:'SF Mono',Menlo,monospace;font-size:11px;font-variant-numeric:tabular-nums}
+.mut{color:#a4a49e}
+.cap{font-size:11px;color:#a4a49e;letter-spacing:0.02em}
+.wn{color:#E6C384}
+.bad{color:#FF7A85}
+.row{display:flex;align-items:center;gap:8px;height:24px;padding:0 12px;white-space:nowrap}
+.cur{background:#2D4F67;box-shadow:inset 0 0 0 1px #7E9CD8}
+.tb{height:30px;box-sizing:border-box;padding:0 12px;display:flex;align-items:center;gap:12px;background:#1F1F28;border:1px solid #363646;white-space:nowrap}
+.sr{display:grid;grid-template-columns:84px 108px 48px 108px 48px 72px 72px minmax(0,1fr);column-gap:8px;padding:0 12px;height:24px;align-items:center;white-space:nowrap}
+.sr>span:last-child{overflow:hidden;text-overflow:ellipsis}
+.note{font-size:11px;color:#a4a49e;line-height:15px}
+html{background:#16161D}</style>
+</head>
+<body>
+
+<div style="width: 1160px; height: 700px; box-sizing: border-box; background: #16161D; color: #DCD7BA; font-family: -apple-system, 'SF Pro Text', system-ui, sans-serif; font-size: 12px; display: flex; gap: 24px; padding: 20px 24px; overflow: hidden">
+
+<div style="width: 340px; flex-shrink: 0; display: flex; flex-direction: column; gap: 8px">
+<span class="cap">As-of control <kbd>t</kbd> · opens under the toolbar button</span>
+<div style="background: #1F1F28; border: 1px solid #54546D; border-radius: 6px; box-shadow: 0 8px 24px rgba(0,0,0,0.45); display: flex; flex-direction: column; overflow: hidden">
+<div style="padding: 10px 12px; display: flex; align-items: center; gap: 8px; white-space: nowrap; border-bottom: 1px solid #363646">
+<span class="mut">Go to</span>
+<span class="num" style="width: 84px; height: 20px; box-sizing: border-box; border: 1px solid #7E9CD8; border-radius: 4px; padding: 0 6px; line-height: 18px">09:02<span style="color: #7E9CD8">▏</span></span>
+<button type="button">today ▾</button>
+<span style="flex-grow: 1"></span>
+<span class="mut">stored since 08:00:00</span>
+</div>
+<div class="row cur"><span style="width: 110px">Live</span><span class="num mut">14:02:11</span><span style="flex-grow: 1"></span><kbd>shift+t</kbd></div>
+<div class="row"><span style="width: 110px">1 minute ago</span><span class="num mut">14:01:11</span></div>
+<div class="row"><span style="width: 110px">1 hour ago</span><span class="num mut">13:02:11</span></div>
+<div class="row"><span style="width: 110px">Open</span><span class="num mut">08:00:00</span></div>
+<span class="cap" style="padding: 8px 12px 2px; border-top: 1px solid #363646">Uploads · SX5E · CVI</span>
+<div class="row"><span class="num" style="width: 110px">13:58:02</span><span class="mut">RMSE 14 bp</span></div>
+<div class="row"><span class="num" style="width: 110px">13:01:40</span><span class="mut">RMSE 13 bp</span></div>
+<div class="row"><span class="num" style="width: 110px">11:48:19</span><span class="mut">RMSE 12 bp</span></div>
+<div class="row"><span class="num" style="width: 110px">10:22:05</span><span class="mut">RMSE 15 bp</span></div>
+<div class="row"><span class="num" style="width: 110px">09:15:31</span><span class="mut">RMSE 16 bp · first clean fit after the open</span></div>
+<div class="row"><span class="num" style="width: 110px">08:31:02</span><span class="mut">RMSE 13 bp</span></div>
+<div style="height: 26px; box-sizing: border-box; padding: 0 12px; display: flex; align-items: center; gap: 12px; border-top: 1px solid #363646; font-size: 11px; color: #a4a49e; white-space: nowrap"><span><kbd>j k</kbd> move</span><span><kbd>enter</kbd> go</span><span><kbd>esc</kbd> stay</span></div>
+</div>
+<span class="note">Typing a time fills the field (HH:MM or HH:MM:SS; a date only through the day button). The upload list is for the stepping subject: the Cockpit's underlying and model, or in Scan the cursor row and its cursor column's model.</span>
+
+<span class="cap" style="margin-top: 6px">A time with nothing stored</span>
+<div style="background: #1F1F28; border: 1px solid #54546D; border-radius: 6px; padding: 10px 12px; display: flex; flex-direction: column; gap: 6px">
+<div style="display: flex; align-items: center; gap: 8px; white-space: nowrap">
+<span class="mut">Go to</span>
+<span class="num" style="width: 84px; height: 20px; box-sizing: border-box; border: 1px solid #E6C384; border-radius: 4px; padding: 0 6px; line-height: 18px">07:30:00</span>
+</div>
+<span class="wn">Nothing is stored at 07:30:00.</span>
+<span>Nearest is 08:00:00. <kbd>enter</kbd> goes there.</span>
+</div>
+<span class="note">The app does not move until a time is accepted. It never lands on a time other than the one it names.</span>
+</div>
+
+<div style="flex-grow: 1; min-width: 0; display: flex; flex-direction: column; gap: 8px">
+<span class="cap">Scan in replay · three places say so: the as-of button, the stripe, the footer</span>
+<div style="display: flex; flex-direction: column; background: #1F1F28; border: 1px solid #363646">
+<div class="tb" style="border: none; border-bottom: 1px solid #363646">
+<span style="font-weight: 600">Calibrator</span>
+<div style="display: flex; border: 1px solid #54546D; border-radius: 4px; overflow: hidden; height: 20px">
+<span style="padding: 0 10px; line-height: 20px; background: #2D4F67">Scan <kbd>1</kbd></span>
+<span style="padding: 0 10px; line-height: 20px; color: #a4a49e; border-left: 1px solid #54546D">Cockpit <kbd>2</kbd></span>
+</div>
+<span style="flex-grow: 1"></span>
+<span class="mut">calib-ldn-01 · connected · 4,812 jobs</span>
+<button type="button" style="border-color: #E6C384; color: #E6C384">As of <span class="num">09:02:14</span> ▾</button>
+</div>
+<div style="height: 24px; box-sizing: border-box; padding: 0 12px; display: flex; align-items: center; gap: 12px; background: #49443C; color: #E6C384; white-space: nowrap">
+<span style="font-weight: 600">Replay</span>
+<span>Everything is shown as it was at 09:02:14 today.</span>
+<span style="flex-grow: 1"></span>
+<span><kbd>,</kbd> <kbd>.</kbd> one fit &nbsp;<kbd>&lt;</kbd> <kbd>&gt;</kbd> one upload</span>
+<button type="button" style="color: #DCD7BA">Back to live <kbd>shift+t</kbd></button>
+</div>
+<div style="height: 32px; box-sizing: border-box; padding: 0 12px; display: flex; align-items: center; gap: 12px; border-bottom: 1px solid #363646; white-space: nowrap">
+<span>2,230 underlyings</span><span class="wn">41 needed attention</span><span class="mut">sorted by attention</span>
+<span style="flex-grow: 1"></span>
+<button type="button" disabled style="color: #727169; border-color: #363646; background: transparent">Run now</button>
+<button type="button" disabled style="color: #727169; border-color: #363646; background: transparent">Pause</button>
+<button type="button" disabled style="color: #727169; border-color: #363646; background: transparent">Jobs…</button>
+<button type="button">Columns…</button>
+</div>
+<div class="sr" style="height: 22px; border-bottom: 1px solid #363646"><span class="cap">Underlying</span><span class="cap">CVI</span><span class="cap" style="text-align: right">RMSE bp</span><span class="cap">Quartic</span><span class="cap" style="text-align: right">RMSE bp</span><span class="cap" style="text-align: right">Updated</span><span class="cap" style="text-align: right">Uploaded</span><span class="cap">Attention</span></div>
+<div class="sr"><span style="font-weight: 600">NKY</span><span class="bad">✕ failed</span><span class="num" style="text-align: right">–</span><span class="mut">○ off</span><span></span><span class="num mut" style="text-align: right">09:01:58</span><span class="num mut" style="text-align: right">08:44:10</span><span class="bad">CVI failed: optimizer did not converge</span></div>
+<div class="sr cur"><span style="font-weight: 600">SX5E</span><span>● ok 0 s</span><span class="num wn" style="text-align: right">47</span><span>● ok 3 s</span><span class="num wn" style="text-align: right">52</span><span class="num mut" style="text-align: right">09:02:14</span><span class="num mut" style="text-align: right">08:31:02</span><span class="wn">Upload held: 3 butterfly · RMSE above 25 bp</span></div>
+<div class="sr"><span style="font-weight: 600">DAX</span><span>● ok 2 s</span><span class="num wn" style="text-align: right">39</span><span>● ok 2 s</span><span class="num wn" style="text-align: right">44</span><span class="num mut" style="text-align: right">09:02:12</span><span class="num mut" style="text-align: right">08:31:40</span><span class="wn">RMSE above 25 bp</span></div>
+<div style="height: 24px; box-sizing: border-box; padding: 0 12px; display: flex; align-items: center; gap: 14px; border-top: 1px solid #363646; font-size: 11px; color: #a4a49e; white-space: nowrap">
+<span><kbd>enter</kbd> open cockpit</span><span><kbd>,</kbd> <kbd>.</kbd> one fit of SX5E · CVI</span><span><kbd>shift+t</kbd> back to live</span>
+<span style="flex-grow: 1"></span><span class="wn">Replay 09:02:14 · controls are off</span>
+</div>
+</div>
+<div style="display: flex; align-items: center; gap: 8px">
+<div style="height: 24px; box-sizing: border-box; padding: 0 12px; display: inline-flex; align-items: center; background: #1F1F28; border: 1px solid #E6C384; border-radius: 4px; white-space: nowrap"><span class="wn">Pause is not available in replay</span></div>
+<span class="note">The notice a refused verb raises. Ages count from the as-of time, so “ok 0 s” is true of 09:02:14.</span>
+</div>
+
+<span class="cap" style="margin-top: 6px">Server chip · connection states</span>
+<div class="tb"><span class="mut">Toolbar, right</span><span style="flex-grow: 1"></span><span class="mut">calib-ldn-01 · connecting…</span><button type="button" disabled style="color: #727169; border-color: #363646; background: transparent">Live –:–:– ▾</button></div>
+<div class="tb"><span class="mut">Toolbar, right</span><span style="flex-grow: 1"></span><span class="mut">calib-ldn-01 · connected · 4,812 jobs</span><button type="button">Live <span class="num mut">14:02:11</span> ▾</button></div>
+<div class="tb"><span class="mut">Toolbar, right</span><span style="flex-grow: 1"></span><span class="bad">✕ calib-ldn-01 · disconnected 14:03:02 · retrying in 4 s</span><button type="button">Retry now</button><button type="button" style="border-color: #E6C384; color: #E6C384">Last seen <span class="num">14:03:02</span> ▾</button></div>
+<span class="note">Connecting: Scan draws its header and placeholder rows, no numbers. Disconnected: the last snapshot stays on screen, every job's age keeps counting so ok turns to stale by the ordinary rule, the clock button stops at the last time seen and says so, and Run, Pause, Jobs and Push are refused with “not connected”. Replay of stored history is refused too: it lives on the server. On reconnect the chip returns to connected and the snapshot is replaced whole; no notice unless a draft's settings changed underneath.</span>
+</div>
+</div>
+</body>
+</html>

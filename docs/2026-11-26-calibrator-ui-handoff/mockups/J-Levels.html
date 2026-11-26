@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>J · Settings levels, Set at tags, parameter and exclusion row states</title>
+<style>
+body{margin:0}
+a{color:#a4a49e}a:hover{color:#DCD7BA}
+kbd{font-family:'SF Mono',Menlo,monospace;font-size:10px;padding:0 4px;border:1px solid #54546D;border-radius:3px;background:#2A2A37;color:#DCD7BA}
+button{font:inherit;color:inherit;background:#2A2A37;border:1px solid #54546D;border-radius:4px;height:20px;padding:0 8px;white-space:nowrap}
+.num{font-family:'SF Mono',Menlo,monospace;font-size:11px;font-variant-numeric:tabular-nums}
+.mut{color:#a4a49e}
+.cap{font-size:11px;color:#a4a49e;letter-spacing:0.02em}
+.dr{color:#9CB8F0}
+.wn{color:#E6C384}
+.bad{color:#FF7A85}
+.pn{background:#1F1F28;border:1px solid #363646;display:flex;flex-direction:column}
+.g{display:grid;grid-template-columns:84px minmax(0,1fr) 76px;column-gap:8px;align-items:center;height:24px;padding:0 12px;white-space:nowrap}
+.g .cap{text-align:right}
+.cur{background:#2D4F67;box-shadow:inset 0 0 0 1px #7E9CD8}
+.lv{display:grid;grid-template-columns:14px 96px minmax(0,1fr) 60px;column-gap:8px;align-items:center;height:24px;padding:0 12px;white-space:nowrap}
+.p{display:grid;grid-template-columns:minmax(0,1fr) 52px 64px 20px;column-gap:8px;align-items:center;height:24px;padding:0 12px;white-space:nowrap}
+.note{font-size:11px;color:#a4a49e;line-height:15px}
+html{background:#16161D}</style>
+</head>
+<body>
+
+<div style="width: 1160px; height: 700px; box-sizing: border-box; background: #16161D; color: #DCD7BA; font-family: -apple-system, 'SF Pro Text', system-ui, sans-serif; font-size: 12px; display: flex; gap: 24px; padding: 20px 24px; overflow: hidden">
+
+<div style="width: 320px; flex-shrink: 0; display: flex; flex-direction: column; gap: 8px">
+<span class="cap">Level picker <kbd>shift+enter</kbd> on a setting · the whole chain, most specific first</span>
+<div class="pn" style="border-color: #54546D; border-radius: 6px; box-shadow: 0 8px 24px rgba(0,0,0,0.45); overflow: hidden">
+<div style="padding: 10px 12px 6px; display: flex; flex-direction: column; gap: 2px">
+<span style="font-weight: 600">Max spread · Mar27</span>
+<span class="mut">In effect: 3.0 vol pts, set at SX5E</span>
+</div>
+<div class="lv"><span></span><span class="cap">Set at</span><span class="cap">Reaches</span><span class="cap" style="text-align: right">Value</span></div>
+<div class="lv cur"><span>›</span><span>Mar27</span><span class="mut">this expiry</span><span class="num mut" style="text-align: right">not set</span></div>
+<div class="lv"><span>●</span><span>SX5E</span><span class="mut">14 expiries</span><span class="num" style="text-align: right">3.0</span></div>
+<div class="lv"><span></span><span>Major indices</span><span class="mut">29 of 31</span><span class="num mut" style="text-align: right">not set</span></div>
+<div class="lv"><span></span><span>default</span><span class="mut">2,201 of 2,230</span><span class="num mut" style="text-align: right">2.5</span></div>
+<div style="padding: 8px 12px; border-top: 1px solid #363646; display: flex; align-items: center; gap: 8px; white-space: nowrap">
+<span class="mut">Set at Mar27</span>
+<span class="num" style="width: 64px; height: 20px; box-sizing: border-box; border: 1px solid #7E9CD8; border-radius: 4px; padding: 0 6px; line-height: 18px">5.0<span style="color: #7E9CD8">▏</span></span>
+<span class="mut">vol pts</span>
+</div>
+<div style="height: 26px; box-sizing: border-box; padding: 0 12px; display: flex; align-items: center; gap: 12px; border-top: 1px solid #363646; font-size: 11px; color: #a4a49e; white-space: nowrap"><span><kbd>j k</kbd> level</span><span><kbd>enter</kbd> set</span><span><kbd>backspace</kbd> clear</span><span><kbd>esc</kbd></span></div>
+</div>
+<span class="note">● marks the level whose value is in effect. “Reaches” counts what would change if this level were edited: the members that do not set the value at a more specific level. That number is the one the draft line and the Push question repeat.</span>
+<span class="note">Plain <kbd>enter</kbd> on a setting skips this picker and edits in place at the most specific level: the expiry for per-expiry settings, the underlying otherwise.</span>
+
+<span class="cap" style="margin-top: 6px">Value editors · in place, in the row</span>
+<div class="pn">
+<div class="g cur"><span class="mut">Max spread</span><span><span class="num" style="display: inline-block; width: 56px; height: 20px; box-sizing: border-box; border: 1px solid #FF7A85; border-radius: 4px; padding: 0 6px; line-height: 18px">−1</span> <span class="bad">0 to 20 vol pts</span></span><span class="cap">Mar27</span></div>
+<div class="g"><span class="mut">Price</span><span>Mid ▾ &nbsp;<span class="mut">Mid · Bid · Ask · Micro</span></span><span class="cap">default</span></div>
+<div class="g"><span class="mut">Mode</span><span>Hold ▾ &nbsp;<span class="mut">Re-anchor</span> ATM ▾</span><span class="cap">Dec33</span></div>
+</div>
+<span class="note">A value that fails validation stays in the field with the allowed range beside it. It never enters the draft; <kbd>esc</kbd> restores.</span>
+</div>
+
+<div style="width: 380px; flex-shrink: 0; display: flex; flex-direction: column; gap: 8px">
+<span class="cap">Setting rows · every state of value and Set at tag</span>
+<div class="pn">
+<div class="g"><span class="cap" style="text-align: left">Setting</span><span class="cap" style="text-align: left">Value</span><span class="cap">Set at</span></div>
+<div class="g"><span class="mut">Max age</span><span class="num">30 s</span><span class="cap">default</span></div>
+<div class="g"><span class="mut">Min quotes</span><span class="num">8</span><span class="cap">Indices</span></div>
+<div class="g"><span class="mut">Max spread</span><span class="num">3.0 vol pts</span><span class="cap" style="color: #DCD7BA">SX5E</span></div>
+<div class="g"><span class="mut">Strikes</span><span class="num">70–130%</span><span class="cap" style="color: #DCD7BA">Mar27</span></div>
+<div class="g"><span class="mut">Strikes</span><span class="num dr">60–135% <span class="mut">was 70–130</span></span><span class="cap dr">Mar27</span></div>
+<div class="g"><span class="mut">Max spread</span><span class="num dr">3.0 <span class="mut">was 5.0 · cleared</span></span><span class="cap dr">SX5E</span></div>
+<div class="g"><span class="mut">Wing weight</span><span class="num dr">0.25 <span class="mut">was 0.50</span></span><span class="cap dr">Indices · 29</span></div>
+<div class="g"><span class="mut">Max spread</span><span class="num dr">5.0 <span class="mut">was 3.0</span> <span class="wn">△ now 4.0</span></span><span class="cap dr">Mar27</span></div>
+<div class="g"><span class="mut">Weights</span><span>Vega <span class="mut">· CVI and Quartic</span></span><span class="cap">default</span></div>
+</div>
+<div style="display: grid; grid-template-columns: 20px minmax(0, 1fr); column-gap: 8px; row-gap: 4px" class="note">
+<span>1–2</span><span>Inherited. Value in the foreground tone, tag muted: nothing here is this underlying's own.</span>
+<span>3–4</span><span>Set at this underlying or this expiry. The tag steps up to the foreground tone. That is the only emphasis.</span>
+<span>5</span><span>Drafted. Value and tag in the draft tone, the live value after “was”.</span>
+<span>6</span><span>Drafted clear (<kbd>backspace</kbd>): shows the value it falls back to and the level it comes from.</span>
+<span>7</span><span>Drafted above the underlying: the tag carries the reach.</span>
+<span>8</span><span>Changed underneath: △ and the value live has now. Text plus glyph, not tone alone.</span>
+<span>9</span><span>A quote-side setting shared by the vol models says so in the row.</span>
+</div>
+
+<span class="cap" style="margin-top: 6px">Excluded quotes · Mar27</span>
+<div class="pn">
+<div class="g" style="grid-template-columns: 70px minmax(0, 1fr) 20px"><span class="num">3,375 P</span><span class="mut">by hand · mch 13:41</span><span class="mut" style="text-align: center">×</span></div>
+<div class="g" style="grid-template-columns: 70px minmax(0, 1fr) 20px"><span class="num">7,450 C</span><span class="mut">Max spread: 4.1 &gt; 3.0</span><span></span></div>
+<div class="g" style="grid-template-columns: 70px minmax(0, 1fr) 20px"><span class="num dr">3,250 P</span><span class="dr">excluded in draft</span><span class="dr" style="text-align: center">×</span></div>
+<div class="g" style="grid-template-columns: 70px minmax(0, 1fr) 20px"><span class="num dr" style="text-decoration: line-through">3,375 P</span><span class="dr">restored in draft</span><span></span></div>
+</div>
+<span class="note">Only a hand exclusion can be restored. A filter's exclusion names the filter and the numbers; the way to bring that quote back is to change the filter.</span>
+</div>
+
+<div style="flex-grow: 1; min-width: 0; display: flex; flex-direction: column; gap: 8px">
+<span class="cap">Parameter rows · live, draft, pin</span>
+<div class="pn">
+<div class="p"><span class="cap">Parameter</span><span class="cap" style="text-align: right">Live</span><span class="cap" style="text-align: right">Draft</span><span class="cap" style="text-align: center">Pin</span></div>
+<div class="p"><span>ATM vol</span><span class="num mut" style="text-align: right">18.42</span><span class="num" style="text-align: right">18.42</span><span style="text-align: center; color: #54546D">◇</span></div>
+<div class="p"><span>Skew</span><span class="num mut" style="text-align: right">−0.312</span><span class="num dr" style="text-align: right">−0.334</span><span style="text-align: center; color: #54546D">◇</span></div>
+<div class="p cur"><span>Put wing</span><span class="num mut" style="text-align: right">0.62</span><span class="num dr" style="text-align: right">0.71 ▸</span><span style="text-align: center; color: #54546D">◇</span></div>
+<div class="p"><span>Put cut</span><span class="num mut" style="text-align: right">−0.45</span><span class="num" style="text-align: right">−0.45</span><span style="text-align: center">◆</span></div>
+<div class="p"><span>Call cut</span><span class="num mut" style="text-align: right">0.30</span><span class="num dr" style="text-align: right">0.35</span><span class="dr" style="text-align: center">◆</span></div>
+<div class="p"><span>Call wing</span><span class="num mut" style="text-align: right">0.21</span><span class="num dr" style="text-align: right">0.21</span><span class="dr" style="text-align: center">◇</span></div>
+</div>
+<div style="display: grid; grid-template-columns: 20px minmax(0, 1fr); column-gap: 8px; row-gap: 4px" class="note">
+<span>1</span><span>Untouched. The draft column repeats live in the foreground tone, so the column always reads as “what the trial fitted”.</span>
+<span>2</span><span>Moved by the trial, not by hand: an unpinned parameter the optimizer re-solved. Draft tone, no mark.</span>
+<span>3</span><span>Typed or stepped on an unpinned parameter: ▸ says this value is where the next fit starts, and only the next one. After that fit the row is state 2.</span>
+<span>4</span><span>Pinned live. ◆ in the foreground tone; the value is held at every fit.</span>
+<span>5</span><span>Pinned with a new value in the draft: value and ◆ in the draft tone.</span>
+<span>6</span><span>Unpinned in the draft: ◇ in the draft tone; the value is released at the next fit.</span>
+</div>
+<span class="note" style="margin-top: 4px"><kbd>h l</kbd> step by the parameter's own step, <kbd>shift</kbd> ×10. <kbd>enter</kbd> types. <kbd>x</kbd> pins or unpins. <kbd>u</kbd> undoes the last edit anywhere in the draft. Each change requests a trial; steps made within 150 ms of each other become one request.</span>
+
+<span class="cap" style="margin-top: 6px">Hyperparameter rows are setting rows</span>
+<span class="note">Same three columns, same tags, same keys. The only difference is where they live (right pane) and that they belong to the active model alone.</span>
+
+<span class="cap" style="margin-top: 6px">Tag text</span>
+<span class="note">The tag is the level's own name, shortened only by a rule the profile supplies (Major indices → Indices). Never “inherited”, “override”, or an icon: the operator needs to know where to go to change it, and a name says so.</span>
+</div>
+</div>
+</body>
+</html>

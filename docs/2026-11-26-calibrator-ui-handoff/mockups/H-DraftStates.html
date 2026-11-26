@@ -1,0 +1,449 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>H · Cockpit header: every draft, trial and push state</title>
+<style>
+body{margin:0}
+a{color:#a4a49e}a:hover{color:#DCD7BA}
+kbd{font-family:'SF Mono',Menlo,monospace;font-size:10px;padding:0 4px;border:1px solid #54546D;border-radius:3px;background:#2A2A37;color:#DCD7BA}
+button{font:inherit;color:inherit;background:#2A2A37;border:1px solid #54546D;border-radius:4px;height:20px;padding:0 8px;white-space:nowrap}
+.mut{color:#a4a49e}
+.cap{font-size:11px;color:#a4a49e;letter-spacing:0.02em}
+html{background:#16161D}</style>
+</head>
+<body>
+
+<div style="width: 1240px; height: 980px; box-sizing: border-box; background: #16161D; color: #DCD7BA; font-family: -apple-system, 'SF Pro Text', system-ui, sans-serif; font-size: 12px; display: flex; flex-direction: column; gap: 7px; padding: 20px 24px; overflow: hidden">
+
+<span class="cap" style="line-height: 15px">The Cockpit header's right-hand side, one line per state. The left of the header (underlying, model switch, Compare) never changes with the draft. The y/n bar opens directly under the header and takes the keyboard until answered.</span>
+
+
+<div style="display: flex; flex-direction: column; gap: 3px">
+<span class="cap"><span style="color: #DCD7BA">1</span> &nbsp;No draft. Nothing on the right; Push is not shown, so it cannot look available.</span>
+<div style="display: flex; height: 34px; box-sizing: border-box; padding: 0 12px; align-items: center; gap: 12px; background: #1F1F28; border: 1px solid #363646; white-space: nowrap">
+<span style="color: #a4a49e">Live 14:02:09 · RMSE 31 bp</span>
+<span style="color: #E6C384">Upload held · 2 butterfly</span>
+<span style="flex-grow: 1"></span>
+<span style="color: #9CB8F0"></span>
+<span style="color: #a4a49e"></span>
+<button type="button" style="display: none">Revert</button>
+<button type="button" style="display: none">Carry draft to live</button>
+<button type="button" style="display: none; background: transparent; border-color: #363646; color: #727169; font-weight: 400">Push…</button>
+</div>
+<div style="display: none; height: 28px; box-sizing: border-box; padding: 0 12px; align-items: center; gap: 12px; background: #2A2A37; border: 1px solid #54546D; white-space: nowrap">
+<span style="font-weight: 600"></span>
+<span style="color: ; overflow: hidden; text-overflow: ellipsis"></span>
+<span style="flex-grow: 1"></span>
+<button type="button" style="background: ; border-color: ; color: #16161D; font-weight: 600"> y</button>
+<button type="button">Cancel n</button>
+</div>
+<div style="display: none; height: 24px; box-sizing: border-box; padding: 0 12px; align-items: center; gap: 8px; background: #1F1F28; border: 1px solid ; border-radius: 4px; white-space: nowrap; align-self: flex-start">
+<span style="color: "></span>
+<span class="mut"></span>
+</div>
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 3px">
+<span class="cap"><span style="color: #DCD7BA">2</span> &nbsp;First trial out. Edits are counted at once; the chart draws no draft curve yet.</span>
+<div style="display: flex; height: 34px; box-sizing: border-box; padding: 0 12px; align-items: center; gap: 12px; background: #1F1F28; border: 1px solid #363646; white-space: nowrap">
+<span style="color: #a4a49e">Live 14:02:09 · RMSE 31 bp</span>
+<span style="color: #E6C384">Upload held · 2 butterfly</span>
+<span style="flex-grow: 1"></span>
+<span style="color: #9CB8F0">Draft · 1 edit · trial running</span>
+<span style="color: #a4a49e"></span>
+<button type="button" style="display: inline-block">Revert</button>
+<button type="button" style="display: none">Carry draft to live</button>
+<button type="button" style="display: inline-block; background: transparent; border-color: #363646; color: #727169; font-weight: 400">Push…</button>
+</div>
+<div style="display: none; height: 28px; box-sizing: border-box; padding: 0 12px; align-items: center; gap: 12px; background: #2A2A37; border: 1px solid #54546D; white-space: nowrap">
+<span style="font-weight: 600"></span>
+<span style="color: ; overflow: hidden; text-overflow: ellipsis"></span>
+<span style="flex-grow: 1"></span>
+<button type="button" style="background: ; border-color: ; color: #16161D; font-weight: 600"> y</button>
+<button type="button">Cancel n</button>
+</div>
+<div style="display: none; height: 24px; box-sizing: border-box; padding: 0 12px; align-items: center; gap: 8px; background: #1F1F28; border: 1px solid ; border-radius: 4px; white-space: nowrap; align-self: flex-start">
+<span style="color: "></span>
+<span class="mut"></span>
+</div>
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 3px">
+<span class="cap"><span style="color: #DCD7BA">3</span> &nbsp;Trial current: run on the same quotes as the live fit on screen. The only state in which Push is primary.</span>
+<div style="display: flex; height: 34px; box-sizing: border-box; padding: 0 12px; align-items: center; gap: 12px; background: #1F1F28; border: 1px solid #363646; white-space: nowrap">
+<span style="color: #a4a49e">Live 14:02:09 · RMSE 31 bp</span>
+<span style="color: #E6C384">Upload held · 2 butterfly</span>
+<span style="flex-grow: 1"></span>
+<span style="color: #9CB8F0">Draft · 4 edits · trial 14:02:31 · RMSE 17 bp · no arbitrage</span>
+<span style="color: #a4a49e"></span>
+<button type="button" style="display: inline-block">Revert</button>
+<button type="button" style="display: none">Carry draft to live</button>
+<button type="button" style="display: inline-block; background: #7E9CD8; border-color: #7E9CD8; color: #16161D; font-weight: 600">Push…</button>
+</div>
+<div style="display: none; height: 28px; box-sizing: border-box; padding: 0 12px; align-items: center; gap: 12px; background: #2A2A37; border: 1px solid #54546D; white-space: nowrap">
+<span style="font-weight: 600"></span>
+<span style="color: ; overflow: hidden; text-overflow: ellipsis"></span>
+<span style="flex-grow: 1"></span>
+<button type="button" style="background: ; border-color: ; color: #16161D; font-weight: 600"> y</button>
+<button type="button">Cancel n</button>
+</div>
+<div style="display: none; height: 24px; box-sizing: border-box; padding: 0 12px; align-items: center; gap: 8px; background: #1F1F28; border: 1px solid ; border-radius: 4px; white-space: nowrap; align-self: flex-start">
+<span style="color: "></span>
+<span class="mut"></span>
+</div>
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 3px">
+<span class="cap"><span style="color: #DCD7BA">4</span> &nbsp;A newer edit or a newer live fit is being trialled. The previous trial stays drawn at half strength and is named stale.</span>
+<div style="display: flex; height: 34px; box-sizing: border-box; padding: 0 12px; align-items: center; gap: 12px; background: #1F1F28; border: 1px solid #363646; white-space: nowrap">
+<span style="color: #a4a49e">Live 14:02:09 · RMSE 31 bp</span>
+<span style="color: #E6C384">Upload held · 2 butterfly</span>
+<span style="flex-grow: 1"></span>
+<span style="color: #9CB8F0">Draft · 5 edits · trial running</span>
+<span style="color: #a4a49e">showing 14:02:31, stale</span>
+<button type="button" style="display: inline-block">Revert</button>
+<button type="button" style="display: none">Carry draft to live</button>
+<button type="button" style="display: inline-block; background: transparent; border-color: #363646; color: #727169; font-weight: 400">Push…</button>
+</div>
+<div style="display: none; height: 28px; box-sizing: border-box; padding: 0 12px; align-items: center; gap: 12px; background: #2A2A37; border: 1px solid #54546D; white-space: nowrap">
+<span style="font-weight: 600"></span>
+<span style="color: ; overflow: hidden; text-overflow: ellipsis"></span>
+<span style="flex-grow: 1"></span>
+<button type="button" style="background: ; border-color: ; color: #16161D; font-weight: 600"> y</button>
+<button type="button">Cancel n</button>
+</div>
+<div style="display: none; height: 24px; box-sizing: border-box; padding: 0 12px; align-items: center; gap: 8px; background: #1F1F28; border: 1px solid ; border-radius: 4px; white-space: nowrap; align-self: flex-start">
+<span style="color: "></span>
+<span class="mut"></span>
+</div>
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 3px">
+<span class="cap"><span style="color: #DCD7BA">5</span> &nbsp;Trial failed. The reason is the server's sentence; the draft is kept and Push is refused with the same reason.</span>
+<div style="display: flex; height: 34px; box-sizing: border-box; padding: 0 12px; align-items: center; gap: 12px; background: #1F1F28; border: 1px solid #363646; white-space: nowrap">
+<span style="color: #a4a49e">Live 14:02:09 · RMSE 31 bp</span>
+<span style="color: #E6C384">Upload held · 2 butterfly</span>
+<span style="flex-grow: 1"></span>
+<span style="color: #FF7A85">Draft · 5 edits · trial failed: Mar27 has 5 quotes, min quotes is 8</span>
+<span style="color: #a4a49e"></span>
+<button type="button" style="display: inline-block">Revert</button>
+<button type="button" style="display: none">Carry draft to live</button>
+<button type="button" style="display: inline-block; background: transparent; border-color: #363646; color: #727169; font-weight: 400">Push…</button>
+</div>
+<div style="display: none; height: 28px; box-sizing: border-box; padding: 0 12px; align-items: center; gap: 12px; background: #2A2A37; border: 1px solid #54546D; white-space: nowrap">
+<span style="font-weight: 600"></span>
+<span style="color: ; overflow: hidden; text-overflow: ellipsis"></span>
+<span style="flex-grow: 1"></span>
+<button type="button" style="background: ; border-color: ; color: #16161D; font-weight: 600"> y</button>
+<button type="button">Cancel n</button>
+</div>
+<div style="display: none; height: 24px; box-sizing: border-box; padding: 0 12px; align-items: center; gap: 8px; background: #1F1F28; border: 1px solid ; border-radius: 4px; white-space: nowrap; align-self: flex-start">
+<span style="color: "></span>
+<span class="mut"></span>
+</div>
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 3px">
+<span class="cap"><span style="color: #DCD7BA">6</span> &nbsp;An edit above underlying level. Level and reach are in the line before any confirm.</span>
+<div style="display: flex; height: 34px; box-sizing: border-box; padding: 0 12px; align-items: center; gap: 12px; background: #1F1F28; border: 1px solid #363646; white-space: nowrap">
+<span style="color: #a4a49e">Live 14:02:09 · RMSE 31 bp</span>
+<span style="color: #E6C384">Upload held · 2 butterfly</span>
+<span style="flex-grow: 1"></span>
+<span style="color: #9CB8F0">Draft · 2 edits · 1 at Major indices, reaches 29 underlyings · trial 14:02:31 · RMSE 17 bp</span>
+<span style="color: #a4a49e"></span>
+<button type="button" style="display: inline-block">Revert</button>
+<button type="button" style="display: none">Carry draft to live</button>
+<button type="button" style="display: inline-block; background: #7E9CD8; border-color: #7E9CD8; color: #16161D; font-weight: 600">Push…</button>
+</div>
+<div style="display: none; height: 28px; box-sizing: border-box; padding: 0 12px; align-items: center; gap: 12px; background: #2A2A37; border: 1px solid #54546D; white-space: nowrap">
+<span style="font-weight: 600"></span>
+<span style="color: ; overflow: hidden; text-overflow: ellipsis"></span>
+<span style="flex-grow: 1"></span>
+<button type="button" style="background: ; border-color: ; color: #16161D; font-weight: 600"> y</button>
+<button type="button">Cancel n</button>
+</div>
+<div style="display: none; height: 24px; box-sizing: border-box; padding: 0 12px; align-items: center; gap: 8px; background: #1F1F28; border: 1px solid ; border-radius: 4px; white-space: nowrap; align-self: flex-start">
+<span style="color: "></span>
+<span class="mut"></span>
+</div>
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 3px">
+<span class="cap"><span style="color: #DCD7BA">7</span> &nbsp;An edit to a quote-side setting shared by the vol models.</span>
+<div style="display: flex; height: 34px; box-sizing: border-box; padding: 0 12px; align-items: center; gap: 12px; background: #1F1F28; border: 1px solid #363646; white-space: nowrap">
+<span style="color: #a4a49e">Live 14:02:09 · RMSE 31 bp</span>
+<span style="color: #E6C384">Upload held · 2 butterfly</span>
+<span style="flex-grow: 1"></span>
+<span style="color: #9CB8F0">Draft · 3 edits · affects CVI and Quartic · trial 14:02:31 · RMSE 17 bp · 21 bp</span>
+<span style="color: #a4a49e"></span>
+<button type="button" style="display: inline-block">Revert</button>
+<button type="button" style="display: none">Carry draft to live</button>
+<button type="button" style="display: inline-block; background: #7E9CD8; border-color: #7E9CD8; color: #16161D; font-weight: 600">Push…</button>
+</div>
+<div style="display: none; height: 28px; box-sizing: border-box; padding: 0 12px; align-items: center; gap: 12px; background: #2A2A37; border: 1px solid #54546D; white-space: nowrap">
+<span style="font-weight: 600"></span>
+<span style="color: ; overflow: hidden; text-overflow: ellipsis"></span>
+<span style="flex-grow: 1"></span>
+<button type="button" style="background: ; border-color: ; color: #16161D; font-weight: 600"> y</button>
+<button type="button">Cancel n</button>
+</div>
+<div style="display: none; height: 24px; box-sizing: border-box; padding: 0 12px; align-items: center; gap: 8px; background: #1F1F28; border: 1px solid ; border-radius: 4px; white-space: nowrap; align-self: flex-start">
+<span style="color: "></span>
+<span class="mut"></span>
+</div>
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 3px">
+<span class="cap"><span style="color: #DCD7BA">8</span> &nbsp;Live settings changed under the draft. The edit rows carry the same mark; Push asks again, naming them.</span>
+<div style="display: flex; height: 34px; box-sizing: border-box; padding: 0 12px; align-items: center; gap: 12px; background: #1F1F28; border: 1px solid #363646; white-space: nowrap">
+<span style="color: #a4a49e">Live 14:02:09 · RMSE 31 bp</span>
+<span style="color: #E6C384">Upload held · 2 butterfly</span>
+<span style="flex-grow: 1"></span>
+<span style="color: #9CB8F0">Draft · 4 edits · trial 14:02:31 · RMSE 17 bp</span>
+<span style="color: #E6C384">1 changed underneath</span>
+<button type="button" style="display: inline-block">Revert</button>
+<button type="button" style="display: none">Carry draft to live</button>
+<button type="button" style="display: inline-block; background: #7E9CD8; border-color: #7E9CD8; color: #16161D; font-weight: 600">Push…</button>
+</div>
+<div style="display: none; height: 28px; box-sizing: border-box; padding: 0 12px; align-items: center; gap: 12px; background: #2A2A37; border: 1px solid #54546D; white-space: nowrap">
+<span style="font-weight: 600"></span>
+<span style="color: ; overflow: hidden; text-overflow: ellipsis"></span>
+<span style="flex-grow: 1"></span>
+<button type="button" style="background: ; border-color: ; color: #16161D; font-weight: 600"> y</button>
+<button type="button">Cancel n</button>
+</div>
+<div style="display: none; height: 24px; box-sizing: border-box; padding: 0 12px; align-items: center; gap: 8px; background: #1F1F28; border: 1px solid ; border-radius: 4px; white-space: nowrap; align-self: flex-start">
+<span style="color: "></span>
+<span class="mut"></span>
+</div>
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 3px">
+<span class="cap"><span style="color: #DCD7BA">9</span> &nbsp;Disconnected. Edits are still accepted. The server chip in the toolbar reads "disconnected 14:03:02 · retrying".</span>
+<div style="display: flex; height: 34px; box-sizing: border-box; padding: 0 12px; align-items: center; gap: 12px; background: #1F1F28; border: 1px solid #363646; white-space: nowrap">
+<span style="color: #E6C384">Last fit 14:02:09 · RMSE 31 bp · 53 s ago</span>
+<span style="color: #E6C384"></span>
+<span style="flex-grow: 1"></span>
+<span style="color: #9CB8F0">Draft · 4 edits · trial pending · disconnected</span>
+<span style="color: #a4a49e"></span>
+<button type="button" style="display: inline-block">Revert</button>
+<button type="button" style="display: none">Carry draft to live</button>
+<button type="button" style="display: inline-block; background: transparent; border-color: #363646; color: #727169; font-weight: 400">Push…</button>
+</div>
+<div style="display: none; height: 28px; box-sizing: border-box; padding: 0 12px; align-items: center; gap: 12px; background: #2A2A37; border: 1px solid #54546D; white-space: nowrap">
+<span style="font-weight: 600"></span>
+<span style="color: ; overflow: hidden; text-overflow: ellipsis"></span>
+<span style="flex-grow: 1"></span>
+<button type="button" style="background: ; border-color: ; color: #16161D; font-weight: 600"> y</button>
+<button type="button">Cancel n</button>
+</div>
+<div style="display: none; height: 24px; box-sizing: border-box; padding: 0 12px; align-items: center; gap: 8px; background: #1F1F28; border: 1px solid ; border-radius: 4px; white-space: nowrap; align-self: flex-start">
+<span style="color: "></span>
+<span class="mut"></span>
+</div>
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 3px">
+<span class="cap"><span style="color: #DCD7BA">10</span> &nbsp;Push… (mod+enter). Names the count, the target, the levels and what the trial said.</span>
+<div style="display: none; height: 34px; box-sizing: border-box; padding: 0 12px; align-items: center; gap: 12px; background: #1F1F28; border: 1px solid #363646; white-space: nowrap">
+<span style="color: "></span>
+<span style="color: #E6C384"></span>
+<span style="flex-grow: 1"></span>
+<span style="color: "></span>
+<span style="color: "></span>
+<button type="button" style="display: ">Revert</button>
+<button type="button" style="display: ">Carry draft to live</button>
+<button type="button" style="display: ; background: ; border-color: ; color: ; font-weight: ">Push…</button>
+</div>
+<div style="display: flex; height: 28px; box-sizing: border-box; padding: 0 12px; align-items: center; gap: 12px; background: #2A2A37; border: 1px solid #54546D; white-space: nowrap">
+<span style="font-weight: 600">Push 4 edits to SX5E · CVI?</span>
+<span style="color: #a4a49e; overflow: hidden; text-overflow: ellipsis">3 at SX5E · 1 at Mar27 · trial RMSE 17 bp, no arbitrage · uploads resume when the calibrator next fits clean</span>
+<span style="flex-grow: 1"></span>
+<button type="button" style="background: #7E9CD8; border-color: #7E9CD8; color: #16161D; font-weight: 600">Push y</button>
+<button type="button">Cancel n</button>
+</div>
+<div style="display: none; height: 24px; box-sizing: border-box; padding: 0 12px; align-items: center; gap: 8px; background: #1F1F28; border: 1px solid ; border-radius: 4px; white-space: nowrap; align-self: flex-start">
+<span style="color: "></span>
+<span class="mut"></span>
+</div>
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 3px">
+<span class="cap"><span style="color: #DCD7BA">11</span> &nbsp;Push with reach. The question itself changes; the widest level leads.</span>
+<div style="display: none; height: 34px; box-sizing: border-box; padding: 0 12px; align-items: center; gap: 12px; background: #1F1F28; border: 1px solid #363646; white-space: nowrap">
+<span style="color: "></span>
+<span style="color: #E6C384"></span>
+<span style="flex-grow: 1"></span>
+<span style="color: "></span>
+<span style="color: "></span>
+<button type="button" style="display: ">Revert</button>
+<button type="button" style="display: ">Carry draft to live</button>
+<button type="button" style="display: ; background: ; border-color: ; color: ; font-weight: ">Push…</button>
+</div>
+<div style="display: flex; height: 28px; box-sizing: border-box; padding: 0 12px; align-items: center; gap: 12px; background: #2A2A37; border: 1px solid #54546D; white-space: nowrap">
+<span style="font-weight: 600">Push 2 edits to CVI on 29 underlyings?</span>
+<span style="color: #E6C384; overflow: hidden; text-overflow: ellipsis">Wing weight 0.50 → 0.25 at Major indices reaches the 29 that do not set it · 1 at SX5E · trial covers SX5E only</span>
+<span style="flex-grow: 1"></span>
+<button type="button" style="background: #7E9CD8; border-color: #7E9CD8; color: #16161D; font-weight: 600">Push y</button>
+<button type="button">Cancel n</button>
+</div>
+<div style="display: none; height: 24px; box-sizing: border-box; padding: 0 12px; align-items: center; gap: 8px; background: #1F1F28; border: 1px solid ; border-radius: 4px; white-space: nowrap; align-self: flex-start">
+<span style="color: "></span>
+<span class="mut"></span>
+</div>
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 3px">
+<span class="cap"><span style="color: #DCD7BA">12</span> &nbsp;Push after a change underneath. Each affected edit is one clause: what it is now, what yours makes it.</span>
+<div style="display: none; height: 34px; box-sizing: border-box; padding: 0 12px; align-items: center; gap: 12px; background: #1F1F28; border: 1px solid #363646; white-space: nowrap">
+<span style="color: "></span>
+<span style="color: #E6C384"></span>
+<span style="flex-grow: 1"></span>
+<span style="color: "></span>
+<span style="color: "></span>
+<button type="button" style="display: ">Revert</button>
+<button type="button" style="display: ">Carry draft to live</button>
+<button type="button" style="display: ; background: ; border-color: ; color: ; font-weight: ">Push…</button>
+</div>
+<div style="display: flex; height: 28px; box-sizing: border-box; padding: 0 12px; align-items: center; gap: 12px; background: #2A2A37; border: 1px solid #54546D; white-space: nowrap">
+<span style="font-weight: 600">Push 4 edits to SX5E · CVI? 1 changed underneath</span>
+<span style="color: #E6C384; overflow: hidden; text-overflow: ellipsis">Max spread is now 4.0 (was 3.0 when you edited) · your 5.0 replaces it</span>
+<span style="flex-grow: 1"></span>
+<button type="button" style="background: #7E9CD8; border-color: #7E9CD8; color: #16161D; font-weight: 600">Push anyway y</button>
+<button type="button">Cancel n</button>
+</div>
+<div style="display: none; height: 24px; box-sizing: border-box; padding: 0 12px; align-items: center; gap: 8px; background: #1F1F28; border: 1px solid ; border-radius: 4px; white-space: nowrap; align-self: flex-start">
+<span style="color: "></span>
+<span class="mut"></span>
+</div>
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 3px">
+<span class="cap"><span style="color: #DCD7BA">13</span> &nbsp;Push acknowledged: notice for a few seconds, draft line gone, live summary says a fit is pending.</span>
+<div style="display: none; height: 34px; box-sizing: border-box; padding: 0 12px; align-items: center; gap: 12px; background: #1F1F28; border: 1px solid #363646; white-space: nowrap">
+<span style="color: "></span>
+<span style="color: #E6C384"></span>
+<span style="flex-grow: 1"></span>
+<span style="color: "></span>
+<span style="color: "></span>
+<button type="button" style="display: ">Revert</button>
+<button type="button" style="display: ">Carry draft to live</button>
+<button type="button" style="display: ; background: ; border-color: ; color: ; font-weight: ">Push…</button>
+</div>
+<div style="display: none; height: 28px; box-sizing: border-box; padding: 0 12px; align-items: center; gap: 12px; background: #2A2A37; border: 1px solid #54546D; white-space: nowrap">
+<span style="font-weight: 600"></span>
+<span style="color: ; overflow: hidden; text-overflow: ellipsis"></span>
+<span style="flex-grow: 1"></span>
+<button type="button" style="background: ; border-color: ; color: #16161D; font-weight: 600"> y</button>
+<button type="button">Cancel n</button>
+</div>
+<div style="display: inline-flex; height: 24px; box-sizing: border-box; padding: 0 12px; align-items: center; gap: 8px; background: #1F1F28; border: 1px solid #DCD7BA; border-radius: 4px; white-space: nowrap; align-self: flex-start">
+<span style="color: #DCD7BA">Pushed 4 edits to SX5E · CVI at 14:02:44</span>
+<span class="mut">next fit pending</span>
+</div>
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 3px">
+<span class="cap"><span style="color: #DCD7BA">14</span> &nbsp;Push refused: notice stays until dismissed; the draft is kept exactly as it was.</span>
+<div style="display: none; height: 34px; box-sizing: border-box; padding: 0 12px; align-items: center; gap: 12px; background: #1F1F28; border: 1px solid #363646; white-space: nowrap">
+<span style="color: "></span>
+<span style="color: #E6C384"></span>
+<span style="flex-grow: 1"></span>
+<span style="color: "></span>
+<span style="color: "></span>
+<button type="button" style="display: ">Revert</button>
+<button type="button" style="display: ">Carry draft to live</button>
+<button type="button" style="display: ; background: ; border-color: ; color: ; font-weight: ">Push…</button>
+</div>
+<div style="display: none; height: 28px; box-sizing: border-box; padding: 0 12px; align-items: center; gap: 12px; background: #2A2A37; border: 1px solid #54546D; white-space: nowrap">
+<span style="font-weight: 600"></span>
+<span style="color: ; overflow: hidden; text-overflow: ellipsis"></span>
+<span style="flex-grow: 1"></span>
+<button type="button" style="background: ; border-color: ; color: #16161D; font-weight: 600"> y</button>
+<button type="button">Cancel n</button>
+</div>
+<div style="display: inline-flex; height: 24px; box-sizing: border-box; padding: 0 12px; align-items: center; gap: 8px; background: #1F1F28; border: 1px solid #FF7A85; border-radius: 4px; white-space: nowrap; align-self: flex-start">
+<span style="color: #FF7A85">Push refused: Wing weight must be between 0 and 1</span>
+<span class="mut">draft kept</span>
+</div>
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 3px">
+<span class="cap"><span style="color: #DCD7BA">15</span> &nbsp;Revert (shift+r). u undoes one edit without asking.</span>
+<div style="display: none; height: 34px; box-sizing: border-box; padding: 0 12px; align-items: center; gap: 12px; background: #1F1F28; border: 1px solid #363646; white-space: nowrap">
+<span style="color: "></span>
+<span style="color: #E6C384"></span>
+<span style="flex-grow: 1"></span>
+<span style="color: "></span>
+<span style="color: "></span>
+<button type="button" style="display: ">Revert</button>
+<button type="button" style="display: ">Carry draft to live</button>
+<button type="button" style="display: ; background: ; border-color: ; color: ; font-weight: ">Push…</button>
+</div>
+<div style="display: flex; height: 28px; box-sizing: border-box; padding: 0 12px; align-items: center; gap: 12px; background: #2A2A37; border: 1px solid #54546D; white-space: nowrap">
+<span style="font-weight: 600">Discard 4 edits to SX5E · CVI?</span>
+<span style="color: #a4a49e; overflow: hidden; text-overflow: ellipsis">The live calibrator is unchanged</span>
+<span style="flex-grow: 1"></span>
+<button type="button" style="background: #FF7A85; border-color: #FF7A85; color: #16161D; font-weight: 600">Discard y</button>
+<button type="button">Cancel n</button>
+</div>
+<div style="display: none; height: 24px; box-sizing: border-box; padding: 0 12px; align-items: center; gap: 8px; background: #1F1F28; border: 1px solid ; border-radius: 4px; white-space: nowrap; align-self: flex-start">
+<span style="color: "></span>
+<span class="mut"></span>
+</div>
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 3px">
+<span class="cap"><span style="color: #DCD7BA">16</span> &nbsp;Replay. The draft says which quotes it is on; Push is shown disabled so its absence is not a puzzle.</span>
+<div style="display: flex; height: 34px; box-sizing: border-box; padding: 0 12px; align-items: center; gap: 12px; background: #1F1F28; border: 1px solid #363646; white-space: nowrap">
+<span style="color: #a4a49e">Fit at 09:02:14 · RMSE 47 bp · 3 butterfly</span>
+<span style="color: #E6C384"></span>
+<span style="flex-grow: 1"></span>
+<span style="color: #9CB8F0">Draft on the 09:02:14 quotes · 2 edits · RMSE 22 bp · no arbitrage</span>
+<span style="color: #a4a49e"></span>
+<button type="button" style="display: inline-block">Revert</button>
+<button type="button" style="display: inline-block">Carry draft to live</button>
+<button type="button" style="display: inline-block; background: transparent; border-color: #363646; color: #727169; font-weight: 400">Push…</button>
+</div>
+<div style="display: none; height: 28px; box-sizing: border-box; padding: 0 12px; align-items: center; gap: 12px; background: #2A2A37; border: 1px solid #54546D; white-space: nowrap">
+<span style="font-weight: 600"></span>
+<span style="color: ; overflow: hidden; text-overflow: ellipsis"></span>
+<span style="flex-grow: 1"></span>
+<button type="button" style="background: ; border-color: ; color: #16161D; font-weight: 600"> y</button>
+<button type="button">Cancel n</button>
+</div>
+<div style="display: none; height: 24px; box-sizing: border-box; padding: 0 12px; align-items: center; gap: 8px; background: #1F1F28; border: 1px solid ; border-radius: 4px; white-space: nowrap; align-self: flex-start">
+<span style="color: "></span>
+<span class="mut"></span>
+</div>
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 3px">
+<span class="cap"><span style="color: #DCD7BA">17</span> &nbsp;Carry draft to live, when a setting moved since the replay instant or a live draft exists.</span>
+<div style="display: none; height: 34px; box-sizing: border-box; padding: 0 12px; align-items: center; gap: 12px; background: #1F1F28; border: 1px solid #363646; white-space: nowrap">
+<span style="color: "></span>
+<span style="color: #E6C384"></span>
+<span style="flex-grow: 1"></span>
+<span style="color: "></span>
+<span style="color: "></span>
+<button type="button" style="display: ">Revert</button>
+<button type="button" style="display: ">Carry draft to live</button>
+<button type="button" style="display: ; background: ; border-color: ; color: ; font-weight: ">Push…</button>
+</div>
+<div style="display: flex; height: 28px; box-sizing: border-box; padding: 0 12px; align-items: center; gap: 12px; background: #2A2A37; border: 1px solid #54546D; white-space: nowrap">
+<span style="font-weight: 600">Carry 2 edits to live, replacing the live draft of 3 edits?</span>
+<span style="color: #E6C384; overflow: hidden; text-overflow: ellipsis">Max spread changed since 09:02:14: was 3.0, now 4.0, your 5.0 will replace it</span>
+<span style="flex-grow: 1"></span>
+<button type="button" style="background: #7E9CD8; border-color: #7E9CD8; color: #16161D; font-weight: 600">Carry y</button>
+<button type="button">Cancel n</button>
+</div>
+<div style="display: none; height: 24px; box-sizing: border-box; padding: 0 12px; align-items: center; gap: 8px; background: #1F1F28; border: 1px solid ; border-radius: 4px; white-space: nowrap; align-self: flex-start">
+<span style="color: "></span>
+<span class="mut"></span>
+</div>
+</div>
+
+</div>
+</body>
+</html>

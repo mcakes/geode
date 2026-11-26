@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>L · Visual language: tones, glyphs, lines, sizes, formats</title>
+<style>
+body{margin:0}
+a{color:#a4a49e}a:hover{color:#DCD7BA}
+kbd{font-family:'SF Mono',Menlo,monospace;font-size:10px;padding:0 4px;border:1px solid #54546D;border-radius:3px;background:#2A2A37;color:#DCD7BA}
+.num{font-family:'SF Mono',Menlo,monospace;font-size:11px;font-variant-numeric:tabular-nums}
+.mut{color:#a4a49e}
+.cap{font-size:11px;color:#a4a49e;letter-spacing:0.02em}
+.t{display:grid;grid-template-columns:18px 86px 62px minmax(0,1fr);column-gap:8px;align-items:center;min-height:22px;white-space:nowrap}
+.sw{width:14px;height:14px;border-radius:3px;box-sizing:border-box;border:1px solid #54546D}
+.gl{display:grid;grid-template-columns:28px 92px minmax(0,1fr);column-gap:8px;align-items:center;min-height:21px}
+.ln{display:grid;grid-template-columns:64px 104px minmax(0,1fr);column-gap:8px;align-items:center;min-height:22px}
+.sz{display:grid;grid-template-columns:minmax(0,1fr) 70px;column-gap:8px;align-items:center;min-height:20px}
+.note{font-size:11px;color:#a4a49e;line-height:15px}
+.pn{background:#1F1F28;border:1px solid #363646;padding:8px 12px;display:flex;flex-direction:column}
+html{background:#16161D}</style>
+</head>
+<body>
+
+<div style="width: 1240px; height: 800px; box-sizing: border-box; background: #16161D; color: #DCD7BA; font-family: -apple-system, 'SF Pro Text', system-ui, sans-serif; font-size: 12px; display: flex; gap: 24px; padding: 20px 24px; overflow: hidden">
+
+<div style="width: 440px; flex-shrink: 0; display: flex; flex-direction: column; gap: 8px">
+<span class="cap">Tones · the mockup hex is Kanagawa Wave; the app reads the theme token</span>
+<div class="pn">
+<div class="t"><span></span><span class="cap">Role</span><span class="cap">Mockup</span><span class="cap">Theme token, nearest</span></div>
+<div class="t"><span class="sw" style="background: #1F1F28"></span><span>Ground</span><span class="num mut">#1F1F28</span><span class="mut">background</span></div>
+<div class="t"><span class="sw" style="background: #2A2A37"></span><span>Raised</span><span class="num mut">#2A2A37</span><span class="mut">secondary · group rows, y/n bar</span></div>
+<div class="t"><span class="sw" style="background: #363646"></span><span>Hairline</span><span class="num mut">#363646</span><span class="mut">border · every pane and row rule</span></div>
+<div class="t"><span class="sw" style="background: #54546D"></span><span>Control edge</span><span class="num mut">#54546D</span><span class="mut">input · buttons, fields, popups</span></div>
+<div class="t"><span class="sw" style="background: #DCD7BA"></span><span>Text</span><span class="num mut">#DCD7BA</span><span class="mut">foreground · values, live fit line</span></div>
+<div class="t"><span class="sw" style="background: #a4a49e"></span><span>Quiet</span><span class="num mut">#a4a49e</span><span class="mut">muted_foreground · labels, units</span></div>
+<div class="t"><span class="sw" style="background: #2D4F67; border-color: #7E9CD8"></span><span>Cursor</span><span class="num mut">#2D4F67</span><span class="mut">list_active fill + 1 px ring in primary</span></div>
+<div class="t"><span class="sw" style="background: #7E9CD8"></span><span>Primary</span><span class="num mut">#7E9CD8</span><span class="mut">primary · Push, active tab rule, focus</span></div>
+<div class="t"><span class="sw" style="background: #9CB8F0"></span><span style="color: #9CB8F0">Draft</span><span class="num mut">#9CB8F0</span><span class="mut">info · every unpushed value, anywhere</span></div>
+<div class="t"><span class="sw" style="background: #E6C384"></span><span style="color: #E6C384">Attention</span><span class="num mut">#E6C384</span><span class="mut">warning · stale, held, over threshold</span></div>
+<div class="t"><span class="sw" style="background: #FF7A85"></span><span style="color: #FF7A85">Failure</span><span class="num mut">#FF7A85</span><span class="mut">danger · failed, refused, disconnected</span></div>
+<div class="t"><span class="sw" style="background: #7FB4CA"></span><span style="color: #7FB4CA">Market</span><span class="num mut">#7FB4CA</span><span class="mut">chart_1 · implied points off the slice</span></div>
+<div class="t"><span class="sw" style="background: #D27E99"></span><span style="color: #E0A0B4">Compared</span><span class="num mut">#D27E99</span><span class="mut">chart_2… · one hue per model</span></div>
+<div class="t"><span class="sw" style="background: #49443C"></span><span style="color: #E6C384">Replay stripe</span><span class="num mut">#49443C</span><span class="mut">warning at low alpha over ground</span></div>
+</div>
+<span class="note"><span style="color: #DCD7BA">Four tones carry meaning: draft, attention, failure, and a compared model's hue.</span> Everything else is text or quiet. A row with nothing wrong has no tone at all, so on a healthy universe the Scan is two greys and the eye has nowhere to go. That is the design.</span>
+<span class="note">Each tone always travels with a word or a glyph: “stale 48 s”, “✕ failed”, “was 3.0”, “△ now 4.0”. Take the tone away and the screen still reads.</span>
+<span class="note">Draft is one tone in every pane: the dashed curve, the draft error column, the changed setting, its tag, the residual bar, the header line. Nothing else is ever that tone.</span>
+</div>
+
+<div style="width: 330px; flex-shrink: 0; display: flex; flex-direction: column; gap: 8px">
+<span class="cap">Glyphs</span>
+<div class="pn">
+<div class="gl"><span class="mut">●</span><span>ok 2 s</span><span class="note">fitted within three periods</span></div>
+<div class="gl"><span style="color: #E6C384">◐</span><span style="color: #E6C384">stale 48 s</span><span class="note">no run for three periods</span></div>
+<div class="gl"><span style="color: #FF7A85">✕</span><span style="color: #FF7A85">failed</span><span class="note">last run failed; reason in Attention</span></div>
+<div class="gl"><span class="mut">‖</span><span class="mut">paused</span><span class="note">by an operator; raises no attention</span></div>
+<div class="gl"><span class="mut">○</span><span class="mut">off</span><span class="note">model not running here</span></div>
+<div class="gl"><span class="mut">·</span><span class="mut">none</span><span class="note">zero of a count; clean arbitrage cell</span></div>
+<div class="gl"><span class="mut">–</span><span class="mut">no value</span><span class="note">cannot be computed</span></div>
+<div class="gl"><span style="color: #E6C384">▫</span><span>near bound</span><span class="note">within 10% of an arbitrage bound</span></div>
+<div class="gl"><span style="background: #E6C384; color: #16161D; font-weight: 600; text-align: center; border-radius: 2px; width: 16px">B</span><span>butterfly</span><span class="note">negative density</span></div>
+<div class="gl"><span style="background: #E6C384; color: #16161D; font-weight: 600; text-align: center; border-radius: 2px; width: 16px">C</span><span>calendar</span><span class="note">total variance falls</span></div>
+<div class="gl"><span>◆</span><span>pinned</span><span class="note">◇ unpinned, in the control-edge tone</span></div>
+<div class="gl"><span style="color: #9CB8F0">▸</span><span>start value</span><span class="note">used by the next fit only</span></div>
+<div class="gl"><span style="color: #E6C384">△</span><span>changed</span><span class="note">live moved under a draft edit</span></div>
+<div class="gl"><span style="color: #7E9CD8">▪</span><span>selected</span><span class="note">row is in the selection</span></div>
+<div class="gl"><span style="color: #7FB4CA">▲</span><span>upload</span><span class="note">on a time axis</span></div>
+<div class="gl"><span class="mut">×</span><span>excluded</span><span class="note">a quote left out; also “restore”</span></div>
+</div>
+
+<span class="cap" style="margin-top: 4px">Line grammar · the same in every chart</span>
+<div class="pn">
+<div class="ln"><svg width="60" height="12" viewBox="0 0 60 12" aria-hidden="true"><path d="M2 6H58" stroke="#DCD7BA" stroke-width="1.5"></path></svg><span>Live fit</span><span class="note">solid, text tone</span></div>
+<div class="ln"><svg width="60" height="12" viewBox="0 0 60 12" aria-hidden="true"><path d="M2 6H58" stroke="#7E9CD8" stroke-width="1.75" stroke-dasharray="6 4"></path></svg><span>Draft (trial)</span><span class="note">dashed, draft tone</span></div>
+<div class="ln"><svg width="60" height="12" viewBox="0 0 60 12" aria-hidden="true"><path d="M2 6H58" stroke="#7E9CD8" stroke-width="1.75" stroke-dasharray="6 4" opacity="0.45"></path></svg><span>Stale trial</span><span class="note">same, at 45%</span></div>
+<div class="ln"><svg width="60" height="12" viewBox="0 0 60 12" aria-hidden="true"><path d="M2 6H58" stroke="#D27E99" stroke-width="1.5"></path></svg><span>Compared model</span><span class="note">solid, its hue, named at the line end</span></div>
+<div class="ln"><svg width="60" height="12" viewBox="0 0 60 12" aria-hidden="true"><path d="M2 6H58" stroke="#727169" stroke-width="1.25" stroke-dasharray="2 3"></path></svg><span>Prod</span><span class="note">dotted, quiet</span></div>
+<div class="ln"><svg width="60" height="14" viewBox="0 0 60 14" aria-hidden="true"><path d="M12 1V13M30 2V12M48 1V13" stroke="#727169" stroke-width="1"></path><path d="M9.5 7a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0 -5 0M27.5 7a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0 -5 0" stroke="#DCD7BA" stroke-width="1.25" fill="#1F1F28"></path><path d="M44.5 3.5l7 7m0 -7l-7 7" stroke="#a4a49e" stroke-width="1.25"></path></svg><span>Quote</span><span class="note">bid–ask bar, hollow mid, cross if excluded</span></div>
+</div>
+</div>
+
+<div style="flex-grow: 1; min-width: 0; display: flex; flex-direction: column; gap: 8px">
+<span class="cap">Sizes · px at a 16 px rem; the app uses the rem scale</span>
+<div class="pn">
+<div class="sz"><span>Toolbar</span><span class="num mut" style="text-align: right">30</span></div>
+<div class="sz"><span>Replay stripe · sub-bar · footer</span><span class="num mut" style="text-align: right">24</span></div>
+<div class="sz"><span>Scan bar</span><span class="num mut" style="text-align: right">32</span></div>
+<div class="sz"><span>Cockpit header</span><span class="num mut" style="text-align: right">34</span></div>
+<div class="sz"><span>y/n bar · centre tab bar</span><span class="num mut" style="text-align: right">28</span></div>
+<div class="sz"><span>Scan row · popup row · group row</span><span class="num mut" style="text-align: right">24</span></div>
+<div class="sz"><span>Pane table row</span><span class="num mut" style="text-align: right">22</span></div>
+<div class="sz"><span>Dense row (20 parameters) · column header</span><span class="num mut" style="text-align: right">20</span></div>
+<div class="sz"><span>Button, field, segment</span><span class="num mut" style="text-align: right">20</span></div>
+<div class="sz"><span>Pane padding · bar gap</span><span class="num mut" style="text-align: right">12</span></div>
+<div class="sz"><span>Column gap</span><span class="num mut" style="text-align: right">8</span></div>
+<div class="sz"><span>Left pane · right pane, default</span><span class="num mut" style="text-align: right">280 · 320</span></div>
+<div class="sz"><span>Inspector, default</span><span class="num mut" style="text-align: right">420</span></div>
+<div class="sz"><span>Radius: control 4 · popup 6 · cursor 3</span><span class="num mut" style="text-align: right"></span></div>
+<div class="sz"><span>Text 12 · label and numeral 11 · key 10</span><span class="num mut" style="text-align: right"></span></div>
+</div>
+<span class="note">Numerals are monospace with tabular figures and right-aligned in every table; names are the UI face, left-aligned. Weight 600 is spent on three things only: the underlying's name, the question in a y/n bar, and the primary button.</span>
+
+<span class="cap" style="margin-top: 4px">Number and time formats</span>
+<div class="pn">
+<div class="sz" style="grid-template-columns: 96px minmax(0, 1fr)"><span class="mut">Vol error</span><span class="num">31 &nbsp;<span class="mut">whole bp</span></span></div>
+<div class="sz" style="grid-template-columns: 96px minmax(0, 1fr)"><span class="mut">Curve residual</span><span class="num">0.9 &nbsp;<span class="mut">bp, one decimal</span></span></div>
+<div class="sz" style="grid-template-columns: 96px minmax(0, 1fr)"><span class="mut">Vol</span><span class="num">18.42 &nbsp;<span class="mut">%, two decimals</span></span></div>
+<div class="sz" style="grid-template-columns: 96px minmax(0, 1fr)"><span class="mut">Parameter</span><span class="num">−0.312 &nbsp;<span class="mut">step's decimals, true minus</span></span></div>
+<div class="sz" style="grid-template-columns: 96px minmax(0, 1fr)"><span class="mut">Signed change</span><span class="num">+74 &nbsp;<span class="mut">always signed</span></span></div>
+<div class="sz" style="grid-template-columns: 96px minmax(0, 1fr)"><span class="mut">Count</span><span class="num">2,230 &nbsp;<span class="mut">grouped; zero is ·</span></span></div>
+<div class="sz" style="grid-template-columns: 96px minmax(0, 1fr)"><span class="mut">Clock</span><span class="num">14:02:09 &nbsp;<span class="mut">24 h, app zone</span></span></div>
+<div class="sz" style="grid-template-columns: 96px minmax(0, 1fr)"><span class="mut">Other day</span><span class="num">Tue 16:30 &nbsp;<span class="mut">no seconds</span></span></div>
+<div class="sz" style="grid-template-columns: 96px minmax(0, 1fr)"><span class="mut">Age</span><span class="num">2 s · 48 s · 3 min · 2 h &nbsp;<span class="mut">one unit</span></span></div>
+<div class="sz" style="grid-template-columns: 96px minmax(0, 1fr)"><span class="mut">Duration</span><span class="num">38 ms · 1.4 s</span></div>
+<div class="sz" style="grid-template-columns: 96px minmax(0, 1fr)"><span class="mut">Was</span><span class="num"><span style="color: #9CB8F0">0.25</span> <span class="mut">was 0.50</span></span></div>
+</div>
+<span class="note">An arrow (0.50 → 0.25) is used only inside a sentence, in the Push question.</span>
+</div>
+</div>
+</body>
+</html>

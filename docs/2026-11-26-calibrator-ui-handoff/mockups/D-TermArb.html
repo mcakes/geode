@@ -1,0 +1,697 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>D · Cockpit centre split: term structure and arbitrage</title>
+<style>
+body{margin:0}
+a{color:#a4a49e}a:hover{color:#DCD7BA}
+kbd{font-family:'SF Mono',Menlo,monospace;font-size:10px;padding:0 4px;border:1px solid #54546D;border-radius:3px;background:#2A2A37;color:#DCD7BA}
+button{font:inherit;color:inherit;background:#2A2A37;border:1px solid #54546D;border-radius:4px;height:20px;padding:0 8px;white-space:nowrap}
+.num{font-family:'SF Mono',Menlo,monospace;font-size:11px;font-variant-numeric:tabular-nums;text-align:right}
+.mut{color:#a4a49e}
+.cap{font-size:11px;color:#a4a49e;letter-spacing:0.02em}
+.dr{color:#9CB8F0}
+html{background:#16161D}</style>
+</head>
+<body>
+
+<div style="width: 840px; height: 640px; box-sizing: border-box; background: #1F1F28; color: #DCD7BA; font-family: -apple-system, 'SF Pro Text', system-ui, sans-serif; font-size: 12px; display: flex; flex-direction: column; overflow: hidden">
+
+<div style="height: 28px; box-sizing: border-box; padding: 0 12px; display: flex; align-items: center; gap: 8px; border-bottom: 1px solid #363646; white-space: nowrap; flex-shrink: 0">
+<button type="button">Term ▾</button>
+<div style="display: flex; border: 1px solid #54546D; border-radius: 4px; overflow: hidden; height: 20px">
+<span style="padding: 0 10px; line-height: 20px; background: #2D4F67">ATM vol</span>
+<span style="padding: 0 10px; line-height: 20px; color: #a4a49e; border-left: 1px solid #54546D">Skew</span>
+<span style="padding: 0 10px; line-height: 20px; color: #a4a49e; border-left: 1px solid #54546D">Curvature</span>
+<span style="padding: 0 10px; line-height: 20px; color: #a4a49e; border-left: 1px solid #54546D">Put wing</span>
+<span style="padding: 0 10px; line-height: 20px; color: #a4a49e; border-left: 1px solid #54546D">Call wing</span>
+</div>
+<span style="flex-grow: 1"></span>
+<span style="font-size: 11px"><span style="color: #7FB4CA">○ market ATM</span> &nbsp;● live &nbsp;<span class="dr">╌ draft</span></span>
+<button type="button">Unsplit</button>
+</div>
+
+<div style="position: relative; width: 840px; height: 250px; border-bottom: 1px solid #363646; flex-shrink: 0">
+<svg width="840" height="250" viewBox="0 0 840 250" style="position: absolute; left: 0; top: 0" role="img" aria-label="ATM vol by expiry: market, live fit and draft fit">
+<path d="M48 195.0H824M48 157.0H824M48 119.0H824M48 81.0H824M48 43.0H824" stroke="#2A2A37" stroke-width="1" fill="none"></path>
+<path d="M241 20V214" stroke="#7E9CD8" stroke-width="1" stroke-dasharray="2 3" fill="none"></path>
+<path d="M70 183.2L127 171.4L184 159.3L241 141.0L298 145.2L355 118.2L412 104.6L469 87.1L526 79.1L583 73.0L640 69.6L697 68.1L754 66.6L811 65.8" stroke="#DCD7BA" stroke-width="1.5" fill="none"></path>
+<path d="M67.5 183.2a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0 -5 0M124.5 171.4a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0 -5 0M181.5 159.3a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0 -5 0M238.5 141.0a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0 -5 0M295.5 145.2a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0 -5 0M352.5 118.2a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0 -5 0M409.5 104.6a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0 -5 0M466.5 87.1a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0 -5 0M523.5 79.1a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0 -5 0M580.5 73.0a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0 -5 0M637.5 69.6a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0 -5 0M694.5 68.1a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0 -5 0M751.5 66.6a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0 -5 0M808.5 65.8a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0 -5 0" fill="#DCD7BA" stroke="none"></path>
+<path d="M184 159.3L241 142.2L298 131.9L355 118.2" stroke="#7E9CD8" stroke-width="1.75" stroke-dasharray="6 4" fill="none"></path>
+<path d="M66 185.1a4 4 0 1 0 8 0a4 4 0 1 0 -8 0M123 170.8a4 4 0 1 0 8 0a4 4 0 1 0 -8 0M180 158.2a4 4 0 1 0 8 0a4 4 0 1 0 -8 0M237 141.8a4 4 0 1 0 8 0a4 4 0 1 0 -8 0M294 130.8a4 4 0 1 0 8 0a4 4 0 1 0 -8 0M351 117.6a4 4 0 1 0 8 0a4 4 0 1 0 -8 0M408 106.1a4 4 0 1 0 8 0a4 4 0 1 0 -8 0M465 88.1a4 4 0 1 0 8 0a4 4 0 1 0 -8 0M522 79.5a4 4 0 1 0 8 0a4 4 0 1 0 -8 0M579 73.4a4 4 0 1 0 8 0a4 4 0 1 0 -8 0M636 68.9a4 4 0 1 0 8 0a4 4 0 1 0 -8 0M693 66.5a4 4 0 1 0 8 0a4 4 0 1 0 -8 0M750 66.2a4 4 0 1 0 8 0a4 4 0 1 0 -8 0M807 67.1a4 4 0 1 0 8 0a4 4 0 1 0 -8 0" stroke="#7FB4CA" stroke-width="1.25" fill="#1F1F28"></path>
+</svg>
+<span class="cap" style="position: absolute; left: 48px; top: 6px">ATM vol, %</span>
+
+<span class="num mut" style="position: absolute; left: 0; width: 40px; top: 188px">17</span>
+
+<span class="num mut" style="position: absolute; left: 0; width: 40px; top: 150px">18</span>
+
+<span class="num mut" style="position: absolute; left: 0; width: 40px; top: 112px">19</span>
+
+<span class="num mut" style="position: absolute; left: 0; width: 40px; top: 74px">20</span>
+
+<span class="num mut" style="position: absolute; left: 0; width: 40px; top: 36px">21</span>
+
+
+<span style="position: absolute; top: 226px; width: 44px; text-align: center; font-size: 11px; left: 48px; color: #a4a49e">Dec26</span>
+
+<span style="position: absolute; top: 226px; width: 44px; text-align: center; font-size: 11px; left: 105px; color: #a4a49e">Jan27</span>
+
+<span style="position: absolute; top: 226px; width: 44px; text-align: center; font-size: 11px; left: 162px; color: #a4a49e">Feb27</span>
+
+<span style="position: absolute; top: 226px; width: 44px; text-align: center; font-size: 11px; left: 219px; color: #DCD7BA">Mar27</span>
+
+<span style="position: absolute; top: 226px; width: 44px; text-align: center; font-size: 11px; left: 276px; color: #a4a49e">Jun27</span>
+
+<span style="position: absolute; top: 226px; width: 44px; text-align: center; font-size: 11px; left: 333px; color: #a4a49e">Sep27</span>
+
+<span style="position: absolute; top: 226px; width: 44px; text-align: center; font-size: 11px; left: 390px; color: #a4a49e">Dec27</span>
+
+<span style="position: absolute; top: 226px; width: 44px; text-align: center; font-size: 11px; left: 447px; color: #a4a49e">Jun28</span>
+
+<span style="position: absolute; top: 226px; width: 44px; text-align: center; font-size: 11px; left: 504px; color: #a4a49e">Dec28</span>
+
+<span style="position: absolute; top: 226px; width: 44px; text-align: center; font-size: 11px; left: 561px; color: #a4a49e">Dec29</span>
+
+<span style="position: absolute; top: 226px; width: 44px; text-align: center; font-size: 11px; left: 618px; color: #a4a49e">Dec30</span>
+
+<span style="position: absolute; top: 226px; width: 44px; text-align: center; font-size: 11px; left: 675px; color: #a4a49e">Dec31</span>
+
+<span style="position: absolute; top: 226px; width: 44px; text-align: center; font-size: 11px; left: 732px; color: #a4a49e">Dec33</span>
+
+<span style="position: absolute; top: 226px; width: 44px; text-align: center; font-size: 11px; left: 789px; color: #a4a49e">Dec35</span>
+
+</div>
+
+<div style="height: 28px; box-sizing: border-box; padding: 0 12px; display: flex; align-items: center; gap: 8px; white-space: nowrap; flex-shrink: 0">
+<button type="button">Arbitrage ▾</button>
+<div style="display: flex; border: 1px solid #54546D; border-radius: 4px; overflow: hidden; height: 20px">
+<span style="padding: 0 10px; line-height: 20px; background: #2D4F67">Live</span>
+<span style="padding: 0 10px; line-height: 20px; color: #a4a49e; border-left: 1px solid #54546D">Draft</span>
+</div>
+<span style="color: #E6C384">2 butterfly</span>
+<span class="mut">0 calendar · draft clears both</span>
+<span style="flex-grow: 1"></span>
+<span style="font-size: 11px"><span style="color: #E6C384">B</span> <span class="mut">butterfly: negative density</span> &nbsp;<span style="color: #E6C384">C</span> <span class="mut">calendar: total variance falls</span> &nbsp;<span class="mut">▫ within 10% of the bound</span></span>
+</div>
+
+<div style="padding: 0 12px; flex-grow: 1; min-height: 0">
+<div style="display: grid; grid-template-columns: 56px repeat(17, minmax(0, 1fr)); height: 20px; align-items: center">
+<span class="cap">Expiry</span>
+
+<span class="cap" style="text-align: center">60%</span>
+
+<span class="cap" style="text-align: center">65%</span>
+
+<span class="cap" style="text-align: center">70%</span>
+
+<span class="cap" style="text-align: center">75%</span>
+
+<span class="cap" style="text-align: center">80%</span>
+
+<span class="cap" style="text-align: center">85%</span>
+
+<span class="cap" style="text-align: center">90%</span>
+
+<span class="cap" style="text-align: center">95%</span>
+
+<span class="cap" style="text-align: center">100%</span>
+
+<span class="cap" style="text-align: center">105%</span>
+
+<span class="cap" style="text-align: center">110%</span>
+
+<span class="cap" style="text-align: center">115%</span>
+
+<span class="cap" style="text-align: center">120%</span>
+
+<span class="cap" style="text-align: center">125%</span>
+
+<span class="cap" style="text-align: center">130%</span>
+
+<span class="cap" style="text-align: center">135%</span>
+
+<span class="cap" style="text-align: center">140%</span>
+
+</div>
+
+<div style="display: grid; grid-template-columns: 56px repeat(17, minmax(0, 1fr)); height: 20px; align-items: center">
+<span style="color: #a4a49e">Dec26</span>
+
+<span style="height: 18px; margin: 0 1px; line-height: 18px; text-align: center; font-size: 11px; font-weight: 600; border-radius: 2px; background: transparent; color: #54546D; box-shadow: none">·</span>
+
+<span style="height: 18px; margin: 0 1px; line-height: 18px; text-align: center; font-size: 11px; font-weight: 600; border-radius: 2px; background: transparent; color: #54546D; box-shadow: none">·</span>
+
+<span style="height: 18px; margin: 0 1px; line-height: 18px; text-align: center; font-size: 11px; font-weight: 600; border-radius: 2px; background: transparent; color: #54546D; box-shadow: none">·</span>
+
+<span style="height: 18px; margin: 0 1px; line-height: 18px; text-align: center; font-size: 11px; font-weight: 600; border-radius: 2px; background: transparent; color: #54546D; box-shadow: none">·</span>
+
+<span style="height: 18px; margin: 0 1px; line-height: 18px; text-align: center; font-size: 11px; font-weight: 600; border-radius: 2px; background: transparent; color: #54546D; box-shadow: none">·</span>
+
+<span style="height: 18px; margin: 0 1px; line-height: 18px; text-align: center; font-size: 11px; font-weight: 600; border-radius: 2px; background: transparent; color: #54546D; box-shadow: none">·</span>
+
+<span style="height: 18px; margin: 0 1px; line-height: 18px; text-align: center; font-size: 11px; font-weight: 600; border-radius: 2px; background: transparent; color: #54546D; box-shadow: none">·</span>
+
+<span style="height: 18px; margin: 0 1px; line-height: 18px; text-align: center; font-size: 11px; font-weight: 600; border-radius: 2px; background: transparent; color: #54546D; box-shadow: none">·</span>
+
+<span style="height: 18px; margin: 0 1px; line-height: 18px; text-align: center; font-size: 11px; font-weight: 600; border-radius: 2px; background: transparent; color: #54546D; box-shadow: none">·</span>
+
+<span style="height: 18px; margin: 0 1px; line-height: 18px; text-align: center; font-size: 11px; font-weight: 600; border-radius: 2px; background: transparent; color: #54546D; box-shadow: none">·</span>
+
+<span style="height: 18px; margin: 0 1px; line-height: 18px; text-align: center; font-size: 11px; font-weight: 600; border-radius: 2px; background: transparent; color: #54546D; box-shadow: none">·</span>
+
+<span style="height: 18px; margin: 0 1px; line-height: 18px; text-align: center; font-size: 11px; font-weight: 600; border-radius: 2px; background: transparent; color: #54546D; box-shadow: none">·</span>
+
+<span style="height: 18px; margin: 0 1px; line-height: 18px; text-align: center; font-size: 11px; font-weight: 600; border-radius: 2px; background: transparent; color: #54546D; box-shadow: none">·</span>
+
+<span style="height: 18px; margin: 0 1px; line-height: 18px; text-align: center; font-size: 11px; font-weight: 600; border-radius: 2px; background: transparent; color: #54546D; box-shadow: none">·</span>
+
+<span style="height: 18px; margin: 0 1px; line-height: 18px; text-align: center; font-size: 11px; font-weight: 600; border-radius: 2px; background: transparent; color: #54546D; box-shadow: none">·</span>
+
+<span style="height: 18px; margin: 0 1px; line-height: 18px; text-align: center; font-size: 11px; font-weight: 600; border-radius: 2px; background: transparent; color: #54546D; box-shadow: none">·</span>
+
+<span style="height: 18px; margin: 0 1px; line-height: 18px; text-align: center; font-size: 11px; font-weight: 600; border-radius: 2px; background: transparent; color: #54546D; box-shadow: none">·</span>
+
+</div>
+
+<div style="display: grid; grid-template-columns: 56px repeat(17, minmax(0, 1fr)); height: 20px; align-items: center">
+<span style="color: #a4a49e">Jan27</span>
+
+<span style="height: 18px; margin: 0 1px; line-height: 18px; text-align: center; font-size: 11px; font-weight: 600; border-radius: 2px; background: transparent; color: #54546D; box-shadow: none">·</span>
+
+<span style="height: 18px; margin: 0 1px; line-height: 18px; text-align: center; font-size: 11px; font-weight: 600; border-radius: 2px; background: transparent; color: #54546D; box-shadow: none">·</span>
+
+<span style="height: 18px; margin: 0 1px; line-height: 18px; text-align: center; font-size: 11px; font-weight: 600; border-radius: 2px; background: transparent; color: #54546D; box-shadow: none">·</span>
+
+<span style="height: 18px; margin: 0 1px; line-height: 18px; text-align: center; font-size: 11px; font-weight: 600; border-radius: 2px; background: transparent; color: #54546D; box-shadow: none">·</span>
+
+<span style="height: 18px; margin: 0 1px; line-height: 18px; text-align: center; font-size: 11px; font-weight: 600; border-radius: 2px; background: transparent; color: #54546D; box-shadow: none">·</span>
+
+<span style="height: 18px; margin: 0 1px; line-height: 18px; text-align: center; font-size: 11px; font-weight: 600; border-radius: 2px; background: transparent; color: #54546D; box-shadow: none">·</span>
+
+<span style="height: 18px; margin: 0 1px; line-height: 18px; text-align: center; font-size: 11px; font-weight: 600; border-radius: 2px; background: transparent; color: #54546D; box-shadow: none">·</span>
+
+<span style="height: 18px; margin: 0 1px; line-height: 18px; text-align: center; font-size: 11px; font-weight: 600; border-radius: 2px; background: transparent; color: #54546D; box-shadow: none">·</span>
+
+<span style="height: 18px; margin: 0 1px; line-height: 18px; text-align: center; font-size: 11px; font-weight: 600; border-radius: 2px; background: transparent; color: #54546D; box-shadow: none">·</span>
+
+<span style="height: 18px; margin: 0 1px; line-height: 18px; text-align: center; font-size: 11px; font-weight: 600; border-radius: 2px; background: transparent; color: #54546D; box-shadow: none">·</span>
+
+<span style="height: 18px; margin: 0 1px; line-height: 18px; text-align: center; font-size: 11px; font-weight: 600; border-radius: 2px; background: transparent; color: #54546D; box-shadow: none">·</span>
+
+<span style="height: 18px; margin: 0 1px; line-height: 18px; text-align: center; font-size: 11px; font-weight: 600; border-radius: 2px; background: transparent; color: #54546D; box-shadow: none">·</span>
+
+<span style="height: 18px; margin: 0 1px; line-height: 18px; text-align: center; font-size: 11px; font-weight: 600; border-radius: 2px; background: transparent; color: #54546D; box-shadow: none">·</span>
+
+<span style="height: 18px; margin: 0 1px; line-height: 18px; text-align: center; font-size: 11px; font-weight: 600; border-radius: 2px; background: transparent; color: #54546D; box-shadow: none">·</span>
+
+<span style="height: 18px; margin: 0 1px; line-height: 18px; text-align: center; font-size: 11px; font-weight: 600; border-radius: 2px; background: transparent; color: #54546D; box-shadow: none">·</span>
+
+<span style="height: 18px; margin: 0 1px; line-height: 18px; text-align: center; font-size: 11px; font-weight: 600; border-radius: 2px; background: transparent; color: #54546D; box-shadow: none">·</span>
+
+<span style="height: 18px; margin: 0 1px; line-height: 18px; text-align: center; font-size: 11px; font-weight: 600; border-radius: 2px; background: transparent; color: #54546D; box-shadow: none">·</span>
+
+</div>
+
+<div style="display: grid; grid-template-columns: 56px repeat(17, minmax(0, 1fr)); height: 20px; align-items: center">
+<span style="color: #a4a49e">Feb27</span>
+
+<span style="height: 18px; margin: 0 1px; line-height: 18px; text-align: center; font-size: 11px; font-weight: 600; border-radius: 2px; background: transparent; color: #54546D; box-shadow: none">·</span>
+
+<span style="height: 18px; margin: 0 1px; line-height: 18px; text-align: center; font-size: 11px; font-weight: 600; border-radius: 2px; background: transparent; color: #54546D; box-shadow: none">·</span>
+
+<span style="height: 18px; margin: 0 1px; line-height: 18px; text-align: center; font-size: 11px; font-weight: 600; border-radius: 2px; background: transparent; color: #54546D; box-shadow: none">·</span>
+
+<span style="height: 18px; margin: 0 1px; line-height: 18px; text-align: center; font-size: 11px; font-weight: 600; border-radius: 2px; background: transparent; color: #54546D; box-shadow: none">·</span>
+
+<span style="height: 18px; margin: 0 1px; line-height: 18px; text-align: center; font-size: 11px; font-weight: 600; border-radius: 2px; background: transparent; color: #54546D; box-shadow: none">·</span>
+
+<span style="height: 18px; margin: 0 1px; line-height: 18px; text-align: center; font-size: 11px; font-weight: 600; border-radius: 2px; background: transparent; color: #54546D; box-shadow: none">·</span>
+
+<span style="height: 18px; margin: 0 1px; line-height: 18px; text-align: center; font-size: 11px; font-weight: 600; border-radius: 2px; background: transparent; color: #54546D; box-shadow: none">·</span>
+
+<span style="height: 18px; margin: 0 1px; line-height: 18px; text-align: center; font-size: 11px; font-weight: 600; border-radius: 2px; background: transparent; color: #54546D; box-shadow: none">·</span>
+
+<span style="height: 18px; margin: 0 1px; line-height: 18px; text-align: center; font-size: 11px; font-weight: 600; border-radius: 2px; background: transparent; color: #54546D; box-shadow: none">·</span>
+
+<span style="height: 18px; margin: 0 1px; line-height: 18px; text-align: center; font-size: 11px; font-weight: 600; border-radius: 2px; background: transparent; color: #54546D; box-shadow: none">·</span>
+
+<span style="height: 18px; margin: 0 1px; line-height: 18px; text-align: center; font-size: 11px; font-weight: 600; border-radius: 2px; background: transparent; color: #54546D; box-shadow: none">·</span>
+
+<span style="height: 18px; margin: 0 1px; line-height: 18px; text-align: center; font-size: 11px; font-weight: 600; border-radius: 2px; background: transparent; color: #54546D; box-shadow: none">·</span>
+
+<span style="height: 18px; margin: 0 1px; line-height: 18px; text-align: center; font-size: 11px; font-weight: 600; border-radius: 2px; background: transparent; color: #54546D; box-shadow: none">·</span>
+
+<span style="height: 18px; margin: 0 1px; line-height: 18px; text-align: center; font-size: 11px; font-weight: 600; border-radius: 2px; background: transparent; color: #54546D; box-shadow: none">·</span>
+
+<span style="height: 18px; margin: 0 1px; line-height: 18px; text-align: center; font-size: 11px; font-weight: 600; border-radius: 2px; background: transparent; color: #54546D; box-shadow: none">·</span>
+
+<span style="height: 18px; margin: 0 1px; line-height: 18px; text-align: center; font-size: 11px; font-weight: 600; border-radius: 2px; background: transparent; color: #54546D; box-shadow: none">·</span>
+
+<span style="height: 18px; margin: 0 1px; line-height: 18px; text-align: center; font-size: 11px; font-weight: 600; border-radius: 2px; background: transparent; color: #54546D; box-shadow: none">·</span>
+
+</div>
+
+<div style="display: grid; grid-template-columns: 56px repeat(17, minmax(0, 1fr)); height: 20px; align-items: center">
+<span style="color: #DCD7BA">Mar27</span>
+
+<span style="height: 18px; margin: 0 1px; line-height: 18px; text-align: center; font-size: 11px; font-weight: 600; border-radius: 2px; background: #2A2A37; color: #E6C384; box-shadow: none">▫</span>
+
+<span style="height: 18px; margin: 0 1px; line-height: 18px; text-align: center; font-size: 11px; font-weight: 600; border-radius: 2px; background: #E6C384; color: #16161D; box-shadow: 0 0 0 2px #7E9CD8">B</span>
+
+<span style="height: 18px; margin: 0 1px; line-height: 18px; text-align: center; font-size: 11px; font-weight: 600; border-radius: 2px; background: #2A2A37; color: #E6C384; box-shadow: none">▫</span>
+
+<span style="height: 18px; margin: 0 1px; line-height: 18px; text-align: center; font-size: 11px; font-weight: 600; border-radius: 2px; background: transparent; color: #54546D; box-shadow: none">·</span>
+
+<span style="height: 18px; margin: 0 1px; line-height: 18px; text-align: center; font-size: 11px; font-weight: 600; border-radius: 2px; background: transparent; color: #54546D; box-shadow: none">·</span>
+
+<span style="height: 18px; margin: 0 1px; line-height: 18px; text-align: center; font-size: 11px; font-weight: 600; border-radius: 2px; background: transparent; color: #54546D; box-shadow: none">·</span>
+
+<span style="height: 18px; margin: 0 1px; line-height: 18px; text-align: center; font-size: 11px; font-weight: 600; border-radius: 2px; background: transparent; color: #54546D; box-shadow: none">·</span>
+
+<span style="height: 18px; margin: 0 1px; line-height: 18px; text-align: center; font-size: 11px; font-weight: 600; border-radius: 2px; background: transparent; color: #54546D; box-shadow: none">·</span>
+
+<span style="height: 18px; margin: 0 1px; line-height: 18px; text-align: center; font-size: 11px; font-weight: 600; border-radius: 2px; background: transparent; color: #54546D; box-shadow: none">·</span>
+
+<span style="height: 18px; margin: 0 1px; line-height: 18px; text-align: center; font-size: 11px; font-weight: 600; border-radius: 2px; background: transparent; color: #54546D; box-shadow: none">·</span>
+
+<span style="height: 18px; margin: 0 1px; line-height: 18px; text-align: center; font-size: 11px; font-weight: 600; border-radius: 2px; background: transparent; color: #54546D; box-shadow: none">·</span>
+
+<span style="height: 18px; margin: 0 1px; line-height: 18px; text-align: center; font-size: 11px; font-weight: 600; border-radius: 2px; background: transparent; color: #54546D; box-shadow: none">·</span>
+
+<span style="height: 18px; margin: 0 1px; line-height: 18px; text-align: center; font-size: 11px; font-weight: 600; border-radius: 2px; background: transparent; color: #54546D; box-shadow: none">·</span>
+
+<span style="height: 18px; margin: 0 1px; line-height: 18px; text-align: center; font-size: 11px; font-weight: 600; border-radius: 2px; background: transparent; color: #54546D; box-shadow: none">·</span>
+
+<span style="height: 18px; margin: 0 1px; line-height: 18px; text-align: center; font-size: 11px; font-weight: 600; border-radius: 2px; background: transparent; color: #54546D; box-shadow: none">·</span>
+
+<span style="height: 18px; margin: 0 1px; line-height: 18px; text-align: center; font-size: 11px; font-weight: 600; border-radius: 2px; background: transparent; color: #54546D; box-shadow: none">·</span>
+
+<span style="height: 18px; margin: 0 1px; line-height: 18px; text-align: center; font-size: 11px; font-weight: 600; border-radius: 2px; background: transparent; color: #54546D; box-shadow: none">·</span>
+
+</div>
+
+<div style="display: grid; grid-template-columns: 56px repeat(17, minmax(0, 1fr)); height: 20px; align-items: center">
+<span style="color: #a4a49e">Jun27</span>
+
+<span style="height: 18px; margin: 0 1px; line-height: 18px; text-align: center; font-size: 11px; font-weight: 600; border-radius: 2px; background: #E6C384; color: #16161D; box-shadow: none">B</span>
+
+<span style="height: 18px; margin: 0 1px; line-height: 18px; text-align: center; font-size: 11px; font-weight: 600; border-radius: 2px; background: #2A2A37; color: #E6C384; box-shadow: none">▫</span>
+
+<span style="height: 18px; margin: 0 1px; line-height: 18px; text-align: center; font-size: 11px; font-weight: 600; border-radius: 2px; background: transparent; color: #54546D; box-shadow: none">·</span>
+
+<span style="height: 18px; margin: 0 1px; line-height: 18px; text-align: center; font-size: 11px; font-weight: 600; border-radius: 2px; background: transparent; color: #54546D; box-shadow: none">·</span>
+
+<span style="height: 18px; margin: 0 1px; line-height: 18px; text-align: center; font-size: 11px; font-weight: 600; border-radius: 2px; background: transparent; color: #54546D; box-shadow: none">·</span>
+
+<span style="height: 18px; margin: 0 1px; line-height: 18px; text-align: center; font-size: 11px; font-weight: 600; border-radius: 2px; background: transparent; color: #54546D; box-shadow: none">·</span>
+
+<span style="height: 18px; margin: 0 1px; line-height: 18px; text-align: center; font-size: 11px; font-weight: 600; border-radius: 2px; background: transparent; color: #54546D; box-shadow: none">·</span>
+
+<span style="height: 18px; margin: 0 1px; line-height: 18px; text-align: center; font-size: 11px; font-weight: 600; border-radius: 2px; background: transparent; color: #54546D; box-shadow: none">·</span>
+
+<span style="height: 18px; margin: 0 1px; line-height: 18px; text-align: center; font-size: 11px; font-weight: 600; border-radius: 2px; background: transparent; color: #54546D; box-shadow: none">·</span>
+
+<span style="height: 18px; margin: 0 1px; line-height: 18px; text-align: center; font-size: 11px; font-weight: 600; border-radius: 2px; background: transparent; color: #54546D; box-shadow: none">·</span>
+
+<span style="height: 18px; margin: 0 1px; line-height: 18px; text-align: center; font-size: 11px; font-weight: 600; border-radius: 2px; background: transparent; color: #54546D; box-shadow: none">·</span>
+
+<span style="height: 18px; margin: 0 1px; line-height: 18px; text-align: center; font-size: 11px; font-weight: 600; border-radius: 2px; background: transparent; color: #54546D; box-shadow: none">·</span>
+
+<span style="height: 18px; margin: 0 1px; line-height: 18px; text-align: center; font-size: 11px; font-weight: 600; border-radius: 2px; background: transparent; color: #54546D; box-shadow: none">·</span>
+
+<span style="height: 18px; margin: 0 1px; line-height: 18px; text-align: center; font-size: 11px; font-weight: 600; border-radius: 2px; background: transparent; color: #54546D; box-shadow: none">·</span>
+
+<span style="height: 18px; margin: 0 1px; line-height: 18px; text-align: center; font-size: 11px; font-weight: 600; border-radius: 2px; background: transparent; color: #54546D; box-shadow: none">·</span>
+
+<span style="height: 18px; margin: 0 1px; line-height: 18px; text-align: center; font-size: 11px; font-weight: 600; border-radius: 2px; background: transparent; color: #54546D; box-shadow: none">·</span>
+
+<span style="height: 18px; margin: 0 1px; line-height: 18px; text-align: center; font-size: 11px; font-weight: 600; border-radius: 2px; background: transparent; color: #54546D; box-shadow: none">·</span>
+
+</div>
+
+<div style="display: grid; grid-template-columns: 56px repeat(17, minmax(0, 1fr)); height: 20px; align-items: center">
+<span style="color: #a4a49e">Sep27</span>
+
+<span style="height: 18px; margin: 0 1px; line-height: 18px; text-align: center; font-size: 11px; font-weight: 600; border-radius: 2px; background: transparent; color: #54546D; box-shadow: none">·</span>
+
+<span style="height: 18px; margin: 0 1px; line-height: 18px; text-align: center; font-size: 11px; font-weight: 600; border-radius: 2px; background: transparent; color: #54546D; box-shadow: none">·</span>
+
+<span style="height: 18px; margin: 0 1px; line-height: 18px; text-align: center; font-size: 11px; font-weight: 600; border-radius: 2px; background: transparent; color: #54546D; box-shadow: none">·</span>
+
+<span style="height: 18px; margin: 0 1px; line-height: 18px; text-align: center; font-size: 11px; font-weight: 600; border-radius: 2px; background: transparent; color: #54546D; box-shadow: none">·</span>
+
+<span style="height: 18px; margin: 0 1px; line-height: 18px; text-align: center; font-size: 11px; font-weight: 600; border-radius: 2px; background: transparent; color: #54546D; box-shadow: none">·</span>
+
+<span style="height: 18px; margin: 0 1px; line-height: 18px; text-align: center; font-size: 11px; font-weight: 600; border-radius: 2px; background: transparent; color: #54546D; box-shadow: none">·</span>
+
+<span style="height: 18px; margin: 0 1px; line-height: 18px; text-align: center; font-size: 11px; font-weight: 600; border-radius: 2px; background: transparent; color: #54546D; box-shadow: none">·</span>
+
+<span style="height: 18px; margin: 0 1px; line-height: 18px; text-align: center; font-size: 11px; font-weight: 600; border-radius: 2px; background: transparent; color: #54546D; box-shadow: none">·</span>
+
+<span style="height: 18px; margin: 0 1px; line-height: 18px; text-align: center; font-size: 11px; font-weight: 600; border-radius: 2px; background: transparent; color: #54546D; box-shadow: none">·</span>
+
+<span style="height: 18px; margin: 0 1px; line-height: 18px; text-align: center; font-size: 11px; font-weight: 600; border-radius: 2px; background: transparent; color: #54546D; box-shadow: none">·</span>
+
+<span style="height: 18px; margin: 0 1px; line-height: 18px; text-align: center; font-size: 11px; font-weight: 600; border-radius: 2px; background: transparent; color: #54546D; box-shadow: none">·</span>
+
+<span style="height: 18px; margin: 0 1px; line-height: 18px; text-align: center; font-size: 11px; font-weight: 600; border-radius: 2px; background: transparent; color: #54546D; box-shadow: none">·</span>
+
+<span style="height: 18px; margin: 0 1px; line-height: 18px; text-align: center; font-size: 11px; font-weight: 600; border-radius: 2px; background: transparent; color: #54546D; box-shadow: none">·</span>
+
+<span style="height: 18px; margin: 0 1px; line-height: 18px; text-align: center; font-size: 11px; font-weight: 600; border-radius: 2px; background: transparent; color: #54546D; box-shadow: none">·</span>
+
+<span style="height: 18px; margin: 0 1px; line-height: 18px; text-align: center; font-size: 11px; font-weight: 600; border-radius: 2px; background: transparent; color: #54546D; box-shadow: none">·</span>
+
+<span style="height: 18px; margin: 0 1px; line-height: 18px; text-align: center; font-size: 11px; font-weight: 600; border-radius: 2px; background: transparent; color: #54546D; box-shadow: none">·</span>
+
+<span style="height: 18px; margin: 0 1px; line-height: 18px; text-align: center; font-size: 11px; font-weight: 600; border-radius: 2px; background: transparent; color: #54546D; box-shadow: none">·</span>
+
+</div>
+
+<div style="display: grid; grid-template-columns: 56px repeat(17, minmax(0, 1fr)); height: 20px; align-items: center">
+<span style="color: #a4a49e">Dec27</span>
+
+<span style="height: 18px; margin: 0 1px; line-height: 18px; text-align: center; font-size: 11px; font-weight: 600; border-radius: 2px; background: transparent; color: #54546D; box-shadow: none">·</span>
+
+<span style="height: 18px; margin: 0 1px; line-height: 18px; text-align: center; font-size: 11px; font-weight: 600; border-radius: 2px; background: transparent; color: #54546D; box-shadow: none">·</span>
+
+<span style="height: 18px; margin: 0 1px; line-height: 18px; text-align: center; font-size: 11px; font-weight: 600; border-radius: 2px; background: transparent; color: #54546D; box-shadow: none">·</span>
+
+<span style="height: 18px; margin: 0 1px; line-height: 18px; text-align: center; font-size: 11px; font-weight: 600; border-radius: 2px; background: transparent; color: #54546D; box-shadow: none">·</span>
+
+<span style="height: 18px; margin: 0 1px; line-height: 18px; text-align: center; font-size: 11px; font-weight: 600; border-radius: 2px; background: transparent; color: #54546D; box-shadow: none">·</span>
+
+<span style="height: 18px; margin: 0 1px; line-height: 18px; text-align: center; font-size: 11px; font-weight: 600; border-radius: 2px; background: transparent; color: #54546D; box-shadow: none">·</span>
+
+<span style="height: 18px; margin: 0 1px; line-height: 18px; text-align: center; font-size: 11px; font-weight: 600; border-radius: 2px; background: transparent; color: #54546D; box-shadow: none">·</span>
+
+<span style="height: 18px; margin: 0 1px; line-height: 18px; text-align: center; font-size: 11px; font-weight: 600; border-radius: 2px; background: transparent; color: #54546D; box-shadow: none">·</span>
+
+<span style="height: 18px; margin: 0 1px; line-height: 18px; text-align: center; font-size: 11px; font-weight: 600; border-radius: 2px; background: transparent; color: #54546D; box-shadow: none">·</span>
+
+<span style="height: 18px; margin: 0 1px; line-height: 18px; text-align: center; font-size: 11px; font-weight: 600; border-radius: 2px; background: transparent; color: #54546D; box-shadow: none">·</span>
+
+<span style="height: 18px; margin: 0 1px; line-height: 18px; text-align: center; font-size: 11px; font-weight: 600; border-radius: 2px; background: transparent; color: #54546D; box-shadow: none">·</span>
+
+<span style="height: 18px; margin: 0 1px; line-height: 18px; text-align: center; font-size: 11px; font-weight: 600; border-radius: 2px; background: transparent; color: #54546D; box-shadow: none">·</span>
+
+<span style="height: 18px; margin: 0 1px; line-height: 18px; text-align: center; font-size: 11px; font-weight: 600; border-radius: 2px; background: transparent; color: #54546D; box-shadow: none">·</span>
+
+<span style="height: 18px; margin: 0 1px; line-height: 18px; text-align: center; font-size: 11px; font-weight: 600; border-radius: 2px; background: transparent; color: #54546D; box-shadow: none">·</span>
+
+<span style="height: 18px; margin: 0 1px; line-height: 18px; text-align: center; font-size: 11px; font-weight: 600; border-radius: 2px; background: transparent; color: #54546D; box-shadow: none">·</span>
+
+<span style="height: 18px; margin: 0 1px; line-height: 18px; text-align: center; font-size: 11px; font-weight: 600; border-radius: 2px; background: transparent; color: #54546D; box-shadow: none">·</span>
+
+<span style="height: 18px; margin: 0 1px; line-height: 18px; text-align: center; font-size: 11px; font-weight: 600; border-radius: 2px; background: transparent; color: #54546D; box-shadow: none">·</span>
+
+</div>
+
+<div style="display: grid; grid-template-columns: 56px repeat(17, minmax(0, 1fr)); height: 20px; align-items: center">
+<span style="color: #a4a49e">Jun28</span>
+
+<span style="height: 18px; margin: 0 1px; line-height: 18px; text-align: center; font-size: 11px; font-weight: 600; border-radius: 2px; background: transparent; color: #54546D; box-shadow: none">·</span>
+
+<span style="height: 18px; margin: 0 1px; line-height: 18px; text-align: center; font-size: 11px; font-weight: 600; border-radius: 2px; background: transparent; color: #54546D; box-shadow: none">·</span>
+
+<span style="height: 18px; margin: 0 1px; line-height: 18px; text-align: center; font-size: 11px; font-weight: 600; border-radius: 2px; background: transparent; color: #54546D; box-shadow: none">·</span>
+
+<span style="height: 18px; margin: 0 1px; line-height: 18px; text-align: center; font-size: 11px; font-weight: 600; border-radius: 2px; background: transparent; color: #54546D; box-shadow: none">·</span>
+
+<span style="height: 18px; margin: 0 1px; line-height: 18px; text-align: center; font-size: 11px; font-weight: 600; border-radius: 2px; background: transparent; color: #54546D; box-shadow: none">·</span>
+
+<span style="height: 18px; margin: 0 1px; line-height: 18px; text-align: center; font-size: 11px; font-weight: 600; border-radius: 2px; background: transparent; color: #54546D; box-shadow: none">·</span>
+
+<span style="height: 18px; margin: 0 1px; line-height: 18px; text-align: center; font-size: 11px; font-weight: 600; border-radius: 2px; background: transparent; color: #54546D; box-shadow: none">·</span>
+
+<span style="height: 18px; margin: 0 1px; line-height: 18px; text-align: center; font-size: 11px; font-weight: 600; border-radius: 2px; background: transparent; color: #54546D; box-shadow: none">·</span>
+
+<span style="height: 18px; margin: 0 1px; line-height: 18px; text-align: center; font-size: 11px; font-weight: 600; border-radius: 2px; background: transparent; color: #54546D; box-shadow: none">·</span>
+
+<span style="height: 18px; margin: 0 1px; line-height: 18px; text-align: center; font-size: 11px; font-weight: 600; border-radius: 2px; background: transparent; color: #54546D; box-shadow: none">·</span>
+
+<span style="height: 18px; margin: 0 1px; line-height: 18px; text-align: center; font-size: 11px; font-weight: 600; border-radius: 2px; background: transparent; color: #54546D; box-shadow: none">·</span>
+
+<span style="height: 18px; margin: 0 1px; line-height: 18px; text-align: center; font-size: 11px; font-weight: 600; border-radius: 2px; background: transparent; color: #54546D; box-shadow: none">·</span>
+
+<span style="height: 18px; margin: 0 1px; line-height: 18px; text-align: center; font-size: 11px; font-weight: 600; border-radius: 2px; background: transparent; color: #54546D; box-shadow: none">·</span>
+
+<span style="height: 18px; margin: 0 1px; line-height: 18px; text-align: center; font-size: 11px; font-weight: 600; border-radius: 2px; background: transparent; color: #54546D; box-shadow: none">·</span>
+
+<span style="height: 18px; margin: 0 1px; line-height: 18px; text-align: center; font-size: 11px; font-weight: 600; border-radius: 2px; background: transparent; color: #54546D; box-shadow: none">·</span>
+
+<span style="height: 18px; margin: 0 1px; line-height: 18px; text-align: center; font-size: 11px; font-weight: 600; border-radius: 2px; background: transparent; color: #54546D; box-shadow: none">·</span>
+
+<span style="height: 18px; margin: 0 1px; line-height: 18px; text-align: center; font-size: 11px; font-weight: 600; border-radius: 2px; background: transparent; color: #54546D; box-shadow: none">·</span>
+
+</div>
+
+<div style="display: grid; grid-template-columns: 56px repeat(17, minmax(0, 1fr)); height: 20px; align-items: center">
+<span style="color: #a4a49e">Dec28</span>
+
+<span style="height: 18px; margin: 0 1px; line-height: 18px; text-align: center; font-size: 11px; font-weight: 600; border-radius: 2px; background: transparent; color: #54546D; box-shadow: none">·</span>
+
+<span style="height: 18px; margin: 0 1px; line-height: 18px; text-align: center; font-size: 11px; font-weight: 600; border-radius: 2px; background: transparent; color: #54546D; box-shadow: none">·</span>
+
+<span style="height: 18px; margin: 0 1px; line-height: 18px; text-align: center; font-size: 11px; font-weight: 600; border-radius: 2px; background: transparent; color: #54546D; box-shadow: none">·</span>
+
+<span style="height: 18px; margin: 0 1px; line-height: 18px; text-align: center; font-size: 11px; font-weight: 600; border-radius: 2px; background: transparent; color: #54546D; box-shadow: none">·</span>
+
+<span style="height: 18px; margin: 0 1px; line-height: 18px; text-align: center; font-size: 11px; font-weight: 600; border-radius: 2px; background: transparent; color: #54546D; box-shadow: none">·</span>
+
+<span style="height: 18px; margin: 0 1px; line-height: 18px; text-align: center; font-size: 11px; font-weight: 600; border-radius: 2px; background: transparent; color: #54546D; box-shadow: none">·</span>
+
+<span style="height: 18px; margin: 0 1px; line-height: 18px; text-align: center; font-size: 11px; font-weight: 600; border-radius: 2px; background: transparent; color: #54546D; box-shadow: none">·</span>
+
+<span style="height: 18px; margin: 0 1px; line-height: 18px; text-align: center; font-size: 11px; font-weight: 600; border-radius: 2px; background: transparent; color: #54546D; box-shadow: none">·</span>
+
+<span style="height: 18px; margin: 0 1px; line-height: 18px; text-align: center; font-size: 11px; font-weight: 600; border-radius: 2px; background: transparent; color: #54546D; box-shadow: none">·</span>
+
+<span style="height: 18px; margin: 0 1px; line-height: 18px; text-align: center; font-size: 11px; font-weight: 600; border-radius: 2px; background: transparent; color: #54546D; box-shadow: none">·</span>
+
+<span style="height: 18px; margin: 0 1px; line-height: 18px; text-align: center; font-size: 11px; font-weight: 600; border-radius: 2px; background: transparent; color: #54546D; box-shadow: none">·</span>
+
+<span style="height: 18px; margin: 0 1px; line-height: 18px; text-align: center; font-size: 11px; font-weight: 600; border-radius: 2px; background: transparent; color: #54546D; box-shadow: none">·</span>
+
+<span style="height: 18px; margin: 0 1px; line-height: 18px; text-align: center; font-size: 11px; font-weight: 600; border-radius: 2px; background: transparent; color: #54546D; box-shadow: none">·</span>
+
+<span style="height: 18px; margin: 0 1px; line-height: 18px; text-align: center; font-size: 11px; font-weight: 600; border-radius: 2px; background: transparent; color: #54546D; box-shadow: none">·</span>
+
+<span style="height: 18px; margin: 0 1px; line-height: 18px; text-align: center; font-size: 11px; font-weight: 600; border-radius: 2px; background: transparent; color: #54546D; box-shadow: none">·</span>
+
+<span style="height: 18px; margin: 0 1px; line-height: 18px; text-align: center; font-size: 11px; font-weight: 600; border-radius: 2px; background: transparent; color: #54546D; box-shadow: none">·</span>
+
+<span style="height: 18px; margin: 0 1px; line-height: 18px; text-align: center; font-size: 11px; font-weight: 600; border-radius: 2px; background: transparent; color: #54546D; box-shadow: none">·</span>
+
+</div>
+
+<div style="display: grid; grid-template-columns: 56px repeat(17, minmax(0, 1fr)); height: 20px; align-items: center">
+<span style="color: #a4a49e">Dec29</span>
+
+<span style="height: 18px; margin: 0 1px; line-height: 18px; text-align: center; font-size: 11px; font-weight: 600; border-radius: 2px; background: transparent; color: #54546D; box-shadow: none">·</span>
+
+<span style="height: 18px; margin: 0 1px; line-height: 18px; text-align: center; font-size: 11px; font-weight: 600; border-radius: 2px; background: transparent; color: #54546D; box-shadow: none">·</span>
+
+<span style="height: 18px; margin: 0 1px; line-height: 18px; text-align: center; font-size: 11px; font-weight: 600; border-radius: 2px; background: transparent; color: #54546D; box-shadow: none">·</span>
+
+<span style="height: 18px; margin: 0 1px; line-height: 18px; text-align: center; font-size: 11px; font-weight: 600; border-radius: 2px; background: transparent; color: #54546D; box-shadow: none">·</span>
+
+<span style="height: 18px; margin: 0 1px; line-height: 18px; text-align: center; font-size: 11px; font-weight: 600; border-radius: 2px; background: transparent; color: #54546D; box-shadow: none">·</span>
+
+<span style="height: 18px; margin: 0 1px; line-height: 18px; text-align: center; font-size: 11px; font-weight: 600; border-radius: 2px; background: transparent; color: #54546D; box-shadow: none">·</span>
+
+<span style="height: 18px; margin: 0 1px; line-height: 18px; text-align: center; font-size: 11px; font-weight: 600; border-radius: 2px; background: transparent; color: #54546D; box-shadow: none">·</span>
+
+<span style="height: 18px; margin: 0 1px; line-height: 18px; text-align: center; font-size: 11px; font-weight: 600; border-radius: 2px; background: transparent; color: #54546D; box-shadow: none">·</span>
+
+<span style="height: 18px; margin: 0 1px; line-height: 18px; text-align: center; font-size: 11px; font-weight: 600; border-radius: 2px; background: transparent; color: #54546D; box-shadow: none">·</span>
+
+<span style="height: 18px; margin: 0 1px; line-height: 18px; text-align: center; font-size: 11px; font-weight: 600; border-radius: 2px; background: transparent; color: #54546D; box-shadow: none">·</span>
+
+<span style="height: 18px; margin: 0 1px; line-height: 18px; text-align: center; font-size: 11px; font-weight: 600; border-radius: 2px; background: transparent; color: #54546D; box-shadow: none">·</span>
+
+<span style="height: 18px; margin: 0 1px; line-height: 18px; text-align: center; font-size: 11px; font-weight: 600; border-radius: 2px; background: transparent; color: #54546D; box-shadow: none">·</span>
+
+<span style="height: 18px; margin: 0 1px; line-height: 18px; text-align: center; font-size: 11px; font-weight: 600; border-radius: 2px; background: transparent; color: #54546D; box-shadow: none">·</span>
+
+<span style="height: 18px; margin: 0 1px; line-height: 18px; text-align: center; font-size: 11px; font-weight: 600; border-radius: 2px; background: transparent; color: #54546D; box-shadow: none">·</span>
+
+<span style="height: 18px; margin: 0 1px; line-height: 18px; text-align: center; font-size: 11px; font-weight: 600; border-radius: 2px; background: transparent; color: #54546D; box-shadow: none">·</span>
+
+<span style="height: 18px; margin: 0 1px; line-height: 18px; text-align: center; font-size: 11px; font-weight: 600; border-radius: 2px; background: transparent; color: #54546D; box-shadow: none">·</span>
+
+<span style="height: 18px; margin: 0 1px; line-height: 18px; text-align: center; font-size: 11px; font-weight: 600; border-radius: 2px; background: transparent; color: #54546D; box-shadow: none">·</span>
+
+</div>
+
+<div style="display: grid; grid-template-columns: 56px repeat(17, minmax(0, 1fr)); height: 20px; align-items: center">
+<span style="color: #a4a49e">Dec30</span>
+
+<span style="height: 18px; margin: 0 1px; line-height: 18px; text-align: center; font-size: 11px; font-weight: 600; border-radius: 2px; background: transparent; color: #54546D; box-shadow: none">·</span>
+
+<span style="height: 18px; margin: 0 1px; line-height: 18px; text-align: center; font-size: 11px; font-weight: 600; border-radius: 2px; background: transparent; color: #54546D; box-shadow: none">·</span>
+
+<span style="height: 18px; margin: 0 1px; line-height: 18px; text-align: center; font-size: 11px; font-weight: 600; border-radius: 2px; background: transparent; color: #54546D; box-shadow: none">·</span>
+
+<span style="height: 18px; margin: 0 1px; line-height: 18px; text-align: center; font-size: 11px; font-weight: 600; border-radius: 2px; background: transparent; color: #54546D; box-shadow: none">·</span>
+
+<span style="height: 18px; margin: 0 1px; line-height: 18px; text-align: center; font-size: 11px; font-weight: 600; border-radius: 2px; background: transparent; color: #54546D; box-shadow: none">·</span>
+
+<span style="height: 18px; margin: 0 1px; line-height: 18px; text-align: center; font-size: 11px; font-weight: 600; border-radius: 2px; background: transparent; color: #54546D; box-shadow: none">·</span>
+
+<span style="height: 18px; margin: 0 1px; line-height: 18px; text-align: center; font-size: 11px; font-weight: 600; border-radius: 2px; background: transparent; color: #54546D; box-shadow: none">·</span>
+
+<span style="height: 18px; margin: 0 1px; line-height: 18px; text-align: center; font-size: 11px; font-weight: 600; border-radius: 2px; background: transparent; color: #54546D; box-shadow: none">·</span>
+
+<span style="height: 18px; margin: 0 1px; line-height: 18px; text-align: center; font-size: 11px; font-weight: 600; border-radius: 2px; background: transparent; color: #54546D; box-shadow: none">·</span>
+
+<span style="height: 18px; margin: 0 1px; line-height: 18px; text-align: center; font-size: 11px; font-weight: 600; border-radius: 2px; background: transparent; color: #54546D; box-shadow: none">·</span>
+
+<span style="height: 18px; margin: 0 1px; line-height: 18px; text-align: center; font-size: 11px; font-weight: 600; border-radius: 2px; background: transparent; color: #54546D; box-shadow: none">·</span>
+
+<span style="height: 18px; margin: 0 1px; line-height: 18px; text-align: center; font-size: 11px; font-weight: 600; border-radius: 2px; background: transparent; color: #54546D; box-shadow: none">·</span>
+
+<span style="height: 18px; margin: 0 1px; line-height: 18px; text-align: center; font-size: 11px; font-weight: 600; border-radius: 2px; background: transparent; color: #54546D; box-shadow: none">·</span>
+
+<span style="height: 18px; margin: 0 1px; line-height: 18px; text-align: center; font-size: 11px; font-weight: 600; border-radius: 2px; background: transparent; color: #54546D; box-shadow: none">·</span>
+
+<span style="height: 18px; margin: 0 1px; line-height: 18px; text-align: center; font-size: 11px; font-weight: 600; border-radius: 2px; background: transparent; color: #54546D; box-shadow: none">·</span>
+
+<span style="height: 18px; margin: 0 1px; line-height: 18px; text-align: center; font-size: 11px; font-weight: 600; border-radius: 2px; background: transparent; color: #54546D; box-shadow: none">·</span>
+
+<span style="height: 18px; margin: 0 1px; line-height: 18px; text-align: center; font-size: 11px; font-weight: 600; border-radius: 2px; background: transparent; color: #54546D; box-shadow: none">·</span>
+
+</div>
+
+<div style="display: grid; grid-template-columns: 56px repeat(17, minmax(0, 1fr)); height: 20px; align-items: center">
+<span style="color: #a4a49e">Dec31</span>
+
+<span style="height: 18px; margin: 0 1px; line-height: 18px; text-align: center; font-size: 11px; font-weight: 600; border-radius: 2px; background: transparent; color: #54546D; box-shadow: none">·</span>
+
+<span style="height: 18px; margin: 0 1px; line-height: 18px; text-align: center; font-size: 11px; font-weight: 600; border-radius: 2px; background: transparent; color: #54546D; box-shadow: none">·</span>
+
+<span style="height: 18px; margin: 0 1px; line-height: 18px; text-align: center; font-size: 11px; font-weight: 600; border-radius: 2px; background: transparent; color: #54546D; box-shadow: none">·</span>
+
+<span style="height: 18px; margin: 0 1px; line-height: 18px; text-align: center; font-size: 11px; font-weight: 600; border-radius: 2px; background: transparent; color: #54546D; box-shadow: none">·</span>
+
+<span style="height: 18px; margin: 0 1px; line-height: 18px; text-align: center; font-size: 11px; font-weight: 600; border-radius: 2px; background: transparent; color: #54546D; box-shadow: none">·</span>
+
+<span style="height: 18px; margin: 0 1px; line-height: 18px; text-align: center; font-size: 11px; font-weight: 600; border-radius: 2px; background: transparent; color: #54546D; box-shadow: none">·</span>
+
+<span style="height: 18px; margin: 0 1px; line-height: 18px; text-align: center; font-size: 11px; font-weight: 600; border-radius: 2px; background: transparent; color: #54546D; box-shadow: none">·</span>
+
+<span style="height: 18px; margin: 0 1px; line-height: 18px; text-align: center; font-size: 11px; font-weight: 600; border-radius: 2px; background: transparent; color: #54546D; box-shadow: none">·</span>
+
+<span style="height: 18px; margin: 0 1px; line-height: 18px; text-align: center; font-size: 11px; font-weight: 600; border-radius: 2px; background: transparent; color: #54546D; box-shadow: none">·</span>
+
+<span style="height: 18px; margin: 0 1px; line-height: 18px; text-align: center; font-size: 11px; font-weight: 600; border-radius: 2px; background: transparent; color: #54546D; box-shadow: none">·</span>
+
+<span style="height: 18px; margin: 0 1px; line-height: 18px; text-align: center; font-size: 11px; font-weight: 600; border-radius: 2px; background: transparent; color: #54546D; box-shadow: none">·</span>
+
+<span style="height: 18px; margin: 0 1px; line-height: 18px; text-align: center; font-size: 11px; font-weight: 600; border-radius: 2px; background: transparent; color: #54546D; box-shadow: none">·</span>
+
+<span style="height: 18px; margin: 0 1px; line-height: 18px; text-align: center; font-size: 11px; font-weight: 600; border-radius: 2px; background: transparent; color: #54546D; box-shadow: none">·</span>
+
+<span style="height: 18px; margin: 0 1px; line-height: 18px; text-align: center; font-size: 11px; font-weight: 600; border-radius: 2px; background: transparent; color: #54546D; box-shadow: none">·</span>
+
+<span style="height: 18px; margin: 0 1px; line-height: 18px; text-align: center; font-size: 11px; font-weight: 600; border-radius: 2px; background: transparent; color: #54546D; box-shadow: none">·</span>
+
+<span style="height: 18px; margin: 0 1px; line-height: 18px; text-align: center; font-size: 11px; font-weight: 600; border-radius: 2px; background: transparent; color: #54546D; box-shadow: none">·</span>
+
+<span style="height: 18px; margin: 0 1px; line-height: 18px; text-align: center; font-size: 11px; font-weight: 600; border-radius: 2px; background: transparent; color: #54546D; box-shadow: none">·</span>
+
+</div>
+
+<div style="display: grid; grid-template-columns: 56px repeat(17, minmax(0, 1fr)); height: 20px; align-items: center">
+<span style="color: #a4a49e">Dec33</span>
+
+<span style="height: 18px; margin: 0 1px; line-height: 18px; text-align: center; font-size: 11px; font-weight: 600; border-radius: 2px; background: transparent; color: #54546D; box-shadow: none">·</span>
+
+<span style="height: 18px; margin: 0 1px; line-height: 18px; text-align: center; font-size: 11px; font-weight: 600; border-radius: 2px; background: transparent; color: #54546D; box-shadow: none">·</span>
+
+<span style="height: 18px; margin: 0 1px; line-height: 18px; text-align: center; font-size: 11px; font-weight: 600; border-radius: 2px; background: transparent; color: #54546D; box-shadow: none">·</span>
+
+<span style="height: 18px; margin: 0 1px; line-height: 18px; text-align: center; font-size: 11px; font-weight: 600; border-radius: 2px; background: transparent; color: #54546D; box-shadow: none">·</span>
+
+<span style="height: 18px; margin: 0 1px; line-height: 18px; text-align: center; font-size: 11px; font-weight: 600; border-radius: 2px; background: transparent; color: #54546D; box-shadow: none">·</span>
+
+<span style="height: 18px; margin: 0 1px; line-height: 18px; text-align: center; font-size: 11px; font-weight: 600; border-radius: 2px; background: transparent; color: #54546D; box-shadow: none">·</span>
+
+<span style="height: 18px; margin: 0 1px; line-height: 18px; text-align: center; font-size: 11px; font-weight: 600; border-radius: 2px; background: transparent; color: #54546D; box-shadow: none">·</span>
+
+<span style="height: 18px; margin: 0 1px; line-height: 18px; text-align: center; font-size: 11px; font-weight: 600; border-radius: 2px; background: transparent; color: #54546D; box-shadow: none">·</span>
+
+<span style="height: 18px; margin: 0 1px; line-height: 18px; text-align: center; font-size: 11px; font-weight: 600; border-radius: 2px; background: transparent; color: #54546D; box-shadow: none">·</span>
+
+<span style="height: 18px; margin: 0 1px; line-height: 18px; text-align: center; font-size: 11px; font-weight: 600; border-radius: 2px; background: transparent; color: #54546D; box-shadow: none">·</span>
+
+<span style="height: 18px; margin: 0 1px; line-height: 18px; text-align: center; font-size: 11px; font-weight: 600; border-radius: 2px; background: transparent; color: #54546D; box-shadow: none">·</span>
+
+<span style="height: 18px; margin: 0 1px; line-height: 18px; text-align: center; font-size: 11px; font-weight: 600; border-radius: 2px; background: transparent; color: #54546D; box-shadow: none">·</span>
+
+<span style="height: 18px; margin: 0 1px; line-height: 18px; text-align: center; font-size: 11px; font-weight: 600; border-radius: 2px; background: transparent; color: #54546D; box-shadow: none">·</span>
+
+<span style="height: 18px; margin: 0 1px; line-height: 18px; text-align: center; font-size: 11px; font-weight: 600; border-radius: 2px; background: transparent; color: #54546D; box-shadow: none">·</span>
+
+<span style="height: 18px; margin: 0 1px; line-height: 18px; text-align: center; font-size: 11px; font-weight: 600; border-radius: 2px; background: transparent; color: #54546D; box-shadow: none">·</span>
+
+<span style="height: 18px; margin: 0 1px; line-height: 18px; text-align: center; font-size: 11px; font-weight: 600; border-radius: 2px; background: transparent; color: #54546D; box-shadow: none">·</span>
+
+<span style="height: 18px; margin: 0 1px; line-height: 18px; text-align: center; font-size: 11px; font-weight: 600; border-radius: 2px; background: #2A2A37; color: #E6C384; box-shadow: none">▫</span>
+
+</div>
+
+<div style="display: grid; grid-template-columns: 56px repeat(17, minmax(0, 1fr)); height: 20px; align-items: center">
+<span style="color: #a4a49e">Dec35</span>
+
+<span style="height: 18px; margin: 0 1px; line-height: 18px; text-align: center; font-size: 11px; font-weight: 600; border-radius: 2px; background: transparent; color: #54546D; box-shadow: none">·</span>
+
+<span style="height: 18px; margin: 0 1px; line-height: 18px; text-align: center; font-size: 11px; font-weight: 600; border-radius: 2px; background: transparent; color: #54546D; box-shadow: none">·</span>
+
+<span style="height: 18px; margin: 0 1px; line-height: 18px; text-align: center; font-size: 11px; font-weight: 600; border-radius: 2px; background: transparent; color: #54546D; box-shadow: none">·</span>
+
+<span style="height: 18px; margin: 0 1px; line-height: 18px; text-align: center; font-size: 11px; font-weight: 600; border-radius: 2px; background: transparent; color: #54546D; box-shadow: none">·</span>
+
+<span style="height: 18px; margin: 0 1px; line-height: 18px; text-align: center; font-size: 11px; font-weight: 600; border-radius: 2px; background: transparent; color: #54546D; box-shadow: none">·</span>
+
+<span style="height: 18px; margin: 0 1px; line-height: 18px; text-align: center; font-size: 11px; font-weight: 600; border-radius: 2px; background: transparent; color: #54546D; box-shadow: none">·</span>
+
+<span style="height: 18px; margin: 0 1px; line-height: 18px; text-align: center; font-size: 11px; font-weight: 600; border-radius: 2px; background: transparent; color: #54546D; box-shadow: none">·</span>
+
+<span style="height: 18px; margin: 0 1px; line-height: 18px; text-align: center; font-size: 11px; font-weight: 600; border-radius: 2px; background: transparent; color: #54546D; box-shadow: none">·</span>
+
+<span style="height: 18px; margin: 0 1px; line-height: 18px; text-align: center; font-size: 11px; font-weight: 600; border-radius: 2px; background: transparent; color: #54546D; box-shadow: none">·</span>
+
+<span style="height: 18px; margin: 0 1px; line-height: 18px; text-align: center; font-size: 11px; font-weight: 600; border-radius: 2px; background: transparent; color: #54546D; box-shadow: none">·</span>
+
+<span style="height: 18px; margin: 0 1px; line-height: 18px; text-align: center; font-size: 11px; font-weight: 600; border-radius: 2px; background: transparent; color: #54546D; box-shadow: none">·</span>
+
+<span style="height: 18px; margin: 0 1px; line-height: 18px; text-align: center; font-size: 11px; font-weight: 600; border-radius: 2px; background: transparent; color: #54546D; box-shadow: none">·</span>
+
+<span style="height: 18px; margin: 0 1px; line-height: 18px; text-align: center; font-size: 11px; font-weight: 600; border-radius: 2px; background: transparent; color: #54546D; box-shadow: none">·</span>
+
+<span style="height: 18px; margin: 0 1px; line-height: 18px; text-align: center; font-size: 11px; font-weight: 600; border-radius: 2px; background: transparent; color: #54546D; box-shadow: none">·</span>
+
+<span style="height: 18px; margin: 0 1px; line-height: 18px; text-align: center; font-size: 11px; font-weight: 600; border-radius: 2px; background: transparent; color: #54546D; box-shadow: none">·</span>
+
+<span style="height: 18px; margin: 0 1px; line-height: 18px; text-align: center; font-size: 11px; font-weight: 600; border-radius: 2px; background: #2A2A37; color: #E6C384; box-shadow: none">▫</span>
+
+<span style="height: 18px; margin: 0 1px; line-height: 18px; text-align: center; font-size: 11px; font-weight: 600; border-radius: 2px; background: #2A2A37; color: #E6C384; box-shadow: none">▫</span>
+
+</div>
+
+</div>
+
+<div style="height: 24px; box-sizing: border-box; padding: 0 12px; display: flex; align-items: center; gap: 14px; border-top: 1px solid #363646; font-size: 11px; color: #a4a49e; white-space: nowrap; flex-shrink: 0">
+<span><kbd>h j k l</kbd> move</span>
+<span><kbd>n</kbd> next violation</span>
+<span><kbd>enter</kbd> open slice here</span>
+<span><kbd>v</kbd> live / draft</span>
+<span style="flex-grow: 1"></span>
+<span style="color: #DCD7BA">Mar27 · 65% · butterfly · density −0.004 · draft +0.011</span>
+</div>
+</div>
+</body>
+</html>

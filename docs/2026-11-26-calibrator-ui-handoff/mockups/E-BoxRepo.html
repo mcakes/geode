@@ -1,0 +1,210 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>E · Cockpit centre and right pane for Box / Repo</title>
+<style>
+body{margin:0}
+a{color:#a4a49e}a:hover{color:#DCD7BA}
+kbd{font-family:'SF Mono',Menlo,monospace;font-size:10px;padding:0 4px;border:1px solid #54546D;border-radius:3px;background:#2A2A37;color:#DCD7BA}
+button{font:inherit;color:inherit;background:#2A2A37;border:1px solid #54546D;border-radius:4px;height:20px;padding:0 8px;white-space:nowrap}
+.num{font-family:'SF Mono',Menlo,monospace;font-size:11px;font-variant-numeric:tabular-nums;text-align:right}
+.mut{color:#a4a49e}
+.cap{font-size:11px;color:#a4a49e;letter-spacing:0.02em}
+.dr{color:#9CB8F0}
+html{background:#16161D}</style>
+</head>
+<body>
+
+<div style="width: 1160px; height: 640px; box-sizing: border-box; background: #1F1F28; color: #DCD7BA; font-family: -apple-system, 'SF Pro Text', system-ui, sans-serif; font-size: 12px; display: flex; flex-direction: column; overflow: hidden">
+<div style="display: flex; flex-grow: 1; min-height: 0">
+
+<div style="width: 840px; flex-shrink: 0; border-right: 1px solid #363646; display: flex; flex-direction: column">
+<div style="height: 28px; box-sizing: border-box; padding: 0 12px; display: flex; align-items: center; gap: 4px; border-bottom: 1px solid #363646; white-space: nowrap; flex-shrink: 0">
+<span style="padding: 0 10px; line-height: 27px; border-bottom: 2px solid #7E9CD8">Curves</span>
+<span class="mut" style="padding: 0 10px; line-height: 27px">Residuals</span>
+<span class="mut" style="padding: 0 10px; line-height: 27px">Metrics</span>
+<span style="flex-grow: 1"></span>
+<span style="font-size: 11px"><span style="color: #7FB4CA">⌶ implied from quotes, ±1σ</span> &nbsp;— filtered &nbsp;<span class="dr">╌ draft</span> &nbsp;<span class="mut">┄ prod</span></span>
+<button type="button">Split</button>
+</div>
+<div style="position: relative; width: 840px; height: 588px">
+<svg width="840" height="588" viewBox="0 0 840 588" style="position: absolute; left: 0; top: 0" role="img" aria-label="Repo and box rate by expiry: market-implied points with error bars, filtered curve, draft and prod">
+<path d="M48 270.0H824M48 212.0H824M48 154.0H824M48 96.0H824M48 38.0H824M48 517.3H824M48 440.0H824M48 362.7H824" stroke="#2A2A37" stroke-width="1" fill="none"></path>
+<path d="M70 155.7L127 160.1L184 158.6L241 154.0L298 143.3L355 138.3L412 126.7L469 121.2L526 112.2L583 101.2L640 92.5L697 85.6L754 77.4L811 71.4L811 126.4L754 123.8L697 123.3L640 122.7L583 124.4L526 128.5L469 134.0L412 136.0L355 146.5L298 149.6L241 159.2L184 164.4L127 165.9L70 162.7Z" fill="#DCD7BA" fill-opacity="0.07" stroke="none"></path>
+<path d="M70 492.7L127 487.2L184 481.4L241 475.7L298 460.0L355 446.1L412 434.3L469 414.2L526 398.1L583 377.4L640 364.4L697 355.1L754 345.7L811 340.0L811 362.1L754 364.2L697 370.2L640 376.4L583 386.6L526 404.6L469 419.4L412 438.0L355 449.4L298 462.5L241 477.8L184 483.7L127 489.5L70 495.5Z" fill="#DCD7BA" fill-opacity="0.07" stroke="none"></path>
+<path d="M70 154.0L127 150.2L184 146.5L241 142.7L298 138.9L355 135.1L412 131.4L469 127.6L526 123.8L583 120.1L640 116.3L697 112.5L754 108.8L811 105.0" stroke="#727169" stroke-width="1.25" stroke-dasharray="2 3" fill="none"></path>
+<path d="M70 486.4L127 476.7L184 467.1L241 457.4L298 447.7L355 438.1L412 428.4L469 418.7L526 409.1L583 399.4L640 389.7L697 380.1L754 370.4L811 360.7" stroke="#727169" stroke-width="1.25" stroke-dasharray="2 3" fill="none"></path>
+<path d="M70 167.2V156.8M67 167.2h6M67 156.8h6M127 169.3V160.6M124 169.3h6M124 160.6h6M184 166.2V157.5M181 166.2h6M181 157.5h6M241 161.7V153.9M238 161.7h6M238 153.9h6M298 151.2V141.6M295 151.2h6M295 141.6h6M355 146.6V134.4M352 146.6h6M352 134.4h6M412 138.6V124.7M409 138.6h6M409 124.7h6M469 141.8V122.7M466 141.8h6M466 122.7h6M526 138.3V113.9M523 138.3h6M523 113.9h6M583 121.4V86.6M580 121.4h6M580 86.6h6M640 120.8V75.6M637 120.8h6M637 75.6h6M697 185.6V145.0M754 125.8V56.2M751 125.8h6M751 56.2h6M811 159.1V76.5M808 159.1h6M808 76.5h6M70 495.9V491.7M67 495.9h6M67 491.7h6M127 490.2V486.7M124 490.2h6M124 486.7h6M184 483.7V480.2M181 483.7h6M181 480.2h6M241 478.7V475.6M238 478.7h6M238 475.6h6M298 462.4V458.6M295 462.4h6M295 458.6h6M355 451.3V446.4M352 451.3h6M352 446.4h6M412 437.6V432.0M409 437.6h6M409 432.0h6M469 421.5V413.8M466 421.5h6M466 413.8h6M526 407.5V397.7M523 407.5h6M523 397.7h6M583 386.4V372.5M580 386.4h6M580 372.5h6M640 382.0V363.9M637 382.0h6M637 363.9h6M697 376.0V353.3M694 376.0h6M694 353.3h6M754 363.6V335.8M751 363.6h6M751 335.8h6M811 371.6V338.6M808 371.6h6M808 338.6h6" stroke="#7FB4CA" stroke-width="1" fill="none"></path>
+<path d="M70 159.2L127 163.0L184 161.5L241 156.6L298 146.5L355 142.4L412 131.4L469 127.6L526 120.4L583 112.8L640 107.6L697 104.4L754 100.6L811 98.9" stroke="#DCD7BA" stroke-width="1.5" fill="none"></path>
+<path d="M70 494.1L127 488.3L184 482.5L241 476.7L298 461.3L355 447.7L412 436.1L469 416.8L526 401.3L583 382.0L640 370.4L697 362.7L754 354.9L811 351.1" stroke="#DCD7BA" stroke-width="1.5" fill="none"></path>
+<path d="M70 159.2L127 162.1L184 160.1L241 155.7L298 147.3L355 141.2L412 134.9L469 127.9L526 120.9L583 113.4L640 107.9L697 104.4L754 100.6L811 98.9" stroke="#7E9CD8" stroke-width="1.75" stroke-dasharray="6 4" fill="none"></path>
+<path d="M67 162.0a3 3 0 1 0 6 0a3 3 0 1 0 -6 0M124 164.9a3 3 0 1 0 6 0a3 3 0 1 0 -6 0M181 161.9a3 3 0 1 0 6 0a3 3 0 1 0 -6 0M238 157.8a3 3 0 1 0 6 0a3 3 0 1 0 -6 0M295 146.4a3 3 0 1 0 6 0a3 3 0 1 0 -6 0M352 140.5a3 3 0 1 0 6 0a3 3 0 1 0 -6 0M409 131.7a3 3 0 1 0 6 0a3 3 0 1 0 -6 0M466 132.3a3 3 0 1 0 6 0a3 3 0 1 0 -6 0M523 126.1a3 3 0 1 0 6 0a3 3 0 1 0 -6 0M580 104.0a3 3 0 1 0 6 0a3 3 0 1 0 -6 0M637 98.2a3 3 0 1 0 6 0a3 3 0 1 0 -6 0M751 91.0a3 3 0 1 0 6 0a3 3 0 1 0 -6 0M808 117.8a3 3 0 1 0 6 0a3 3 0 1 0 -6 0M67 493.8a3 3 0 1 0 6 0a3 3 0 1 0 -6 0M124 488.5a3 3 0 1 0 6 0a3 3 0 1 0 -6 0M181 482.0a3 3 0 1 0 6 0a3 3 0 1 0 -6 0M238 477.2a3 3 0 1 0 6 0a3 3 0 1 0 -6 0M295 460.5a3 3 0 1 0 6 0a3 3 0 1 0 -6 0M352 448.8a3 3 0 1 0 6 0a3 3 0 1 0 -6 0M409 434.8a3 3 0 1 0 6 0a3 3 0 1 0 -6 0M466 417.7a3 3 0 1 0 6 0a3 3 0 1 0 -6 0M523 402.6a3 3 0 1 0 6 0a3 3 0 1 0 -6 0M580 379.4a3 3 0 1 0 6 0a3 3 0 1 0 -6 0M637 373.0a3 3 0 1 0 6 0a3 3 0 1 0 -6 0M694 364.7a3 3 0 1 0 6 0a3 3 0 1 0 -6 0M751 349.7a3 3 0 1 0 6 0a3 3 0 1 0 -6 0M808 355.1a3 3 0 1 0 6 0a3 3 0 1 0 -6 0" stroke="#7FB4CA" stroke-width="1.25" fill="#1F1F28"></path>
+<path d="M693 161.3l8 8m0 -8l-8 8" stroke="#a4a49e" stroke-width="1.25" fill="none"></path>
+</svg>
+<span class="cap" style="position: absolute; left: 48px; top: 8px">Repo, bp</span>
+<span class="cap" style="position: absolute; left: 48px; top: 298px">Box rate, %</span>
+
+<span class="num mut" style="position: absolute; left: 0; width: 40px; top: 263px">0</span>
+
+<span class="num mut" style="position: absolute; left: 0; width: 40px; top: 205px">20</span>
+
+<span class="num mut" style="position: absolute; left: 0; width: 40px; top: 147px">40</span>
+
+<span class="num mut" style="position: absolute; left: 0; width: 40px; top: 89px">60</span>
+
+<span class="num mut" style="position: absolute; left: 0; width: 40px; top: 31px">80</span>
+
+<span class="num mut" style="position: absolute; left: 0; width: 40px; top: 510px">2.0</span>
+
+<span class="num mut" style="position: absolute; left: 0; width: 40px; top: 433px">2.4</span>
+
+<span class="num mut" style="position: absolute; left: 0; width: 40px; top: 356px">2.8</span>
+
+
+<span class="mut" style="position: absolute; top: 566px; width: 44px; text-align: center; font-size: 11px; left: 48px">Dec26</span>
+
+<span class="mut" style="position: absolute; top: 566px; width: 44px; text-align: center; font-size: 11px; left: 105px">Jan27</span>
+
+<span class="mut" style="position: absolute; top: 566px; width: 44px; text-align: center; font-size: 11px; left: 162px">Feb27</span>
+
+<span class="mut" style="position: absolute; top: 566px; width: 44px; text-align: center; font-size: 11px; left: 219px">Mar27</span>
+
+<span class="mut" style="position: absolute; top: 566px; width: 44px; text-align: center; font-size: 11px; left: 276px">Jun27</span>
+
+<span class="mut" style="position: absolute; top: 566px; width: 44px; text-align: center; font-size: 11px; left: 333px">Sep27</span>
+
+<span class="mut" style="position: absolute; top: 566px; width: 44px; text-align: center; font-size: 11px; left: 390px">Dec27</span>
+
+<span class="mut" style="position: absolute; top: 566px; width: 44px; text-align: center; font-size: 11px; left: 447px">Jun28</span>
+
+<span class="mut" style="position: absolute; top: 566px; width: 44px; text-align: center; font-size: 11px; left: 504px">Dec28</span>
+
+<span class="mut" style="position: absolute; top: 566px; width: 44px; text-align: center; font-size: 11px; left: 561px">Dec29</span>
+
+<span class="mut" style="position: absolute; top: 566px; width: 44px; text-align: center; font-size: 11px; left: 618px">Dec30</span>
+
+<span class="mut" style="position: absolute; top: 566px; width: 44px; text-align: center; font-size: 11px; left: 675px">Dec31</span>
+
+<span class="mut" style="position: absolute; top: 566px; width: 44px; text-align: center; font-size: 11px; left: 732px">Dec33</span>
+
+<span class="mut" style="position: absolute; top: 566px; width: 44px; text-align: center; font-size: 11px; left: 789px">Dec35</span>
+
+<span class="cap" style="position: absolute; left: 596px; top: 196px; width: 200px; line-height: 15px">Dec31 point gated out at 3σ: implied from 4 strikes only.</span>
+</div>
+</div>
+
+<div style="flex-grow: 1; min-width: 0; display: flex; flex-direction: column">
+<div style="padding: 8px 12px; display: flex; flex-direction: column; gap: 2px; border-bottom: 1px solid #363646">
+<div style="display: grid; grid-template-columns: minmax(0, 1fr) 52px 40px 52px 20px; column-gap: 8px; height: 20px; align-items: center">
+<span class="cap">Parameters · 13 of 20</span><span class="cap" style="text-align: right">Filtered</span><span class="cap" style="text-align: right">±σ</span><span class="cap" style="text-align: right">Draft</span><span class="cap" style="text-align: center">Pin</span>
+</div>
+
+<div style="display: grid; grid-template-columns: minmax(0, 1fr) 52px 40px 52px 20px; column-gap: 8px; height: 20px; align-items: center; white-space: nowrap; margin: 0 -8px; padding: 0 8px; border-radius: 3px; background: transparent; box-shadow: none">
+<span><span class="mut">Repo</span> Level</span><span class="num mut">41.2</span><span class="num mut">0.8</span><span class="num" style="color: #DCD7BA">41.2</span><span style="text-align: center; color: #54546D">◇</span>
+</div>
+
+<div style="display: grid; grid-template-columns: minmax(0, 1fr) 52px 40px 52px 20px; column-gap: 8px; height: 20px; align-items: center; white-space: nowrap; margin: 0 -8px; padding: 0 8px; border-radius: 3px; background: transparent; box-shadow: none">
+<span><span class="mut">Repo</span> Slope</span><span class="num mut">12.6</span><span class="num mut">1.4</span><span class="num" style="color: #DCD7BA">12.6</span><span style="text-align: center; color: #54546D">◇</span>
+</div>
+
+<div style="display: grid; grid-template-columns: minmax(0, 1fr) 52px 40px 52px 20px; column-gap: 8px; height: 20px; align-items: center; white-space: nowrap; margin: 0 -8px; padding: 0 8px; border-radius: 3px; background: transparent; box-shadow: none">
+<span><span class="mut">Repo</span> Curvature</span><span class="num mut">−4.1</span><span class="num mut">2.0</span><span class="num" style="color: #DCD7BA">−4.1</span><span style="text-align: center; color: #54546D">◇</span>
+</div>
+
+<div style="display: grid; grid-template-columns: minmax(0, 1fr) 52px 40px 52px 20px; column-gap: 8px; height: 20px; align-items: center; white-space: nowrap; margin: 0 -8px; padding: 0 8px; border-radius: 3px; background: transparent; box-shadow: none">
+<span><span class="mut">Repo</span> Decay, y</span><span class="num mut">1.80</span><span class="num mut">–</span><span class="num" style="color: #DCD7BA">1.80</span><span style="text-align: center; color: #DCD7BA">◆</span>
+</div>
+
+<div style="display: grid; grid-template-columns: minmax(0, 1fr) 52px 40px 52px 20px; column-gap: 8px; height: 20px; align-items: center; white-space: nowrap; margin: 0 -8px; padding: 0 8px; border-radius: 3px; background: transparent; box-shadow: none">
+<span><span class="mut">Repo</span> Knot Dec26</span><span class="num mut">+3.2</span><span class="num mut">1.1</span><span class="num" style="color: #DCD7BA">+3.2</span><span style="text-align: center; color: #54546D">◇</span>
+</div>
+
+<div style="display: grid; grid-template-columns: minmax(0, 1fr) 52px 40px 52px 20px; column-gap: 8px; height: 20px; align-items: center; white-space: nowrap; margin: 0 -8px; padding: 0 8px; border-radius: 3px; background: transparent; box-shadow: none">
+<span><span class="mut">Repo</span> Knot Mar27</span><span class="num mut">−1.4</span><span class="num mut">0.9</span><span class="num" style="color: #DCD7BA">−1.4</span><span style="text-align: center; color: #54546D">◇</span>
+</div>
+
+<div style="display: grid; grid-template-columns: minmax(0, 1fr) 52px 40px 52px 20px; column-gap: 8px; height: 20px; align-items: center; white-space: nowrap; margin: 0 -8px; padding: 0 8px; border-radius: 3px; background: #2D4F67; box-shadow: inset 0 0 0 1px #7E9CD8">
+<span><span class="mut">Repo</span> Knot Dec27</span><span class="num mut">+2.2</span><span class="num mut">1.6</span><span class="num" style="color: #9CB8F0">+1.0</span><span style="text-align: center; color: #DCD7BA">◆</span>
+</div>
+
+<div style="display: grid; grid-template-columns: minmax(0, 1fr) 52px 40px 52px 20px; column-gap: 8px; height: 20px; align-items: center; white-space: nowrap; margin: 0 -8px; padding: 0 8px; border-radius: 3px; background: transparent; box-shadow: none">
+<span><span class="mut">Repo</span> Knot Dec28</span><span class="num mut">+0.6</span><span class="num mut">2.4</span><span class="num" style="color: #DCD7BA">+0.6</span><span style="text-align: center; color: #54546D">◇</span>
+</div>
+
+<div style="display: grid; grid-template-columns: minmax(0, 1fr) 52px 40px 52px 20px; column-gap: 8px; height: 20px; align-items: center; white-space: nowrap; margin: 0 -8px; padding: 0 8px; border-radius: 3px; background: transparent; box-shadow: none">
+<span><span class="mut">Box</span> Level, %</span><span class="num mut">2.31</span><span class="num mut">0.01</span><span class="num" style="color: #DCD7BA">2.31</span><span style="text-align: center; color: #54546D">◇</span>
+</div>
+
+<div style="display: grid; grid-template-columns: minmax(0, 1fr) 52px 40px 52px 20px; column-gap: 8px; height: 20px; align-items: center; white-space: nowrap; margin: 0 -8px; padding: 0 8px; border-radius: 3px; background: transparent; box-shadow: none">
+<span><span class="mut">Box</span> Slope</span><span class="num mut">0.42</span><span class="num mut">0.03</span><span class="num" style="color: #DCD7BA">0.42</span><span style="text-align: center; color: #54546D">◇</span>
+</div>
+
+<div style="display: grid; grid-template-columns: minmax(0, 1fr) 52px 40px 52px 20px; column-gap: 8px; height: 20px; align-items: center; white-space: nowrap; margin: 0 -8px; padding: 0 8px; border-radius: 3px; background: transparent; box-shadow: none">
+<span><span class="mut">Box</span> Curvature</span><span class="num mut">−0.08</span><span class="num mut">0.04</span><span class="num" style="color: #DCD7BA">−0.08</span><span style="text-align: center; color: #54546D">◇</span>
+</div>
+
+<div style="display: grid; grid-template-columns: minmax(0, 1fr) 52px 40px 52px 20px; column-gap: 8px; height: 20px; align-items: center; white-space: nowrap; margin: 0 -8px; padding: 0 8px; border-radius: 3px; background: transparent; box-shadow: none">
+<span><span class="mut">Box</span> Decay, y</span><span class="num mut">2.50</span><span class="num mut">–</span><span class="num" style="color: #DCD7BA">2.50</span><span style="text-align: center; color: #DCD7BA">◆</span>
+</div>
+
+<div style="display: grid; grid-template-columns: minmax(0, 1fr) 52px 40px 52px 20px; column-gap: 8px; height: 20px; align-items: center; white-space: nowrap; margin: 0 -8px; padding: 0 8px; border-radius: 3px; background: transparent; box-shadow: none">
+<span><span class="mut">Box</span> Knot Dec27</span><span class="num mut">+0.01</span><span class="num mut">0.02</span><span class="num" style="color: #DCD7BA">+0.01</span><span style="text-align: center; color: #54546D">◇</span>
+</div>
+
+<span class="cap" style="margin-top: 4px">7 more below · <kbd>h l</kbd> step 0.1 bp &nbsp;<kbd>x</kbd> pin &nbsp;<kbd>s</kbd> seed filter from draft</span>
+</div>
+
+<div style="padding: 8px 12px; display: flex; flex-direction: column; gap: 2px; border-bottom: 1px solid #363646">
+<div style="display: grid; grid-template-columns: minmax(0, 1fr) 104px 52px; column-gap: 8px; height: 20px; align-items: center">
+<span class="cap">Hyperparameters · Kalman</span><span class="cap" style="text-align: right">Value</span><span class="cap" style="text-align: right">Set at</span>
+</div>
+
+<div style="display: grid; grid-template-columns: minmax(0, 1fr) 104px 52px; column-gap: 8px; height: 22px; align-items: center; white-space: nowrap">
+<span>Filter</span><span class="num" style="color: #DCD7BA">Extended Kalman</span><span class="cap" style="text-align: right">default</span>
+</div>
+
+<div style="display: grid; grid-template-columns: minmax(0, 1fr) 104px 52px; column-gap: 8px; height: 22px; align-items: center; white-space: nowrap">
+<span>Process noise</span><span class="num" style="color: #9CB8F0">0.20  was 0.50</span><span class="cap" style="text-align: right">SX5E</span>
+</div>
+
+<div style="display: grid; grid-template-columns: minmax(0, 1fr) 104px 52px; column-gap: 8px; height: 22px; align-items: center; white-space: nowrap">
+<span>Measurement noise</span><span class="num" style="color: #DCD7BA">1.0 × quoted</span><span class="cap" style="text-align: right">default</span>
+</div>
+
+<div style="display: grid; grid-template-columns: minmax(0, 1fr) 104px 52px; column-gap: 8px; height: 22px; align-items: center; white-space: nowrap">
+<span>Outlier gate</span><span class="num" style="color: #DCD7BA">3.0 σ</span><span class="cap" style="text-align: right">default</span>
+</div>
+
+<div style="display: grid; grid-template-columns: minmax(0, 1fr) 104px 52px; column-gap: 8px; height: 22px; align-items: center; white-space: nowrap">
+<span>Min strikes per expiry</span><span class="num" style="color: #DCD7BA">6</span><span class="cap" style="text-align: right">default</span>
+</div>
+
+<div style="display: grid; grid-template-columns: minmax(0, 1fr) 104px 52px; column-gap: 8px; height: 22px; align-items: center; white-space: nowrap">
+<span>Prior to prod</span><span class="num" style="color: #DCD7BA">0.10</span><span class="cap" style="text-align: right">default</span>
+</div>
+
+</div>
+
+<div style="padding: 8px 12px; display: grid; grid-template-columns: minmax(0, 1fr) 60px 60px; column-gap: 8px; row-gap: 6px; align-items: center; white-space: nowrap">
+<span class="cap">Draft against live</span><span class="cap" style="text-align: right">Live</span><span class="cap" style="text-align: right">Draft</span>
+<span>Repo residual, bp</span><span class="num">0.9</span><span class="num dr">1.1</span>
+<span>Box residual, bp</span><span class="num">0.4</span><span class="num dr">0.4</span>
+<span>Repo move per fit, bp</span><span class="num" style="color: #E6C384">1.6</span><span class="num dr">0.5</span>
+</div>
+</div>
+</div>
+
+<div style="height: 24px; box-sizing: border-box; padding: 0 12px; display: flex; align-items: center; gap: 14px; border-top: 1px solid #363646; font-size: 11px; color: #a4a49e; white-space: nowrap; flex-shrink: 0">
+<span><kbd>tab</kbd> next pane</span>
+<span><kbd>j k</kbd> move</span>
+<span><kbd>x</kbd> pin</span>
+<span><kbd>s</kbd> seed</span>
+<span><kbd>shift+r</kbd> revert</span>
+<span><kbd>mod+enter</kbd> push…</span>
+<span style="flex-grow: 1"></span>
+<span style="color: #DCD7BA">Repo · Knot Dec27 · +2.2 bp filtered · +1.0 draft</span>
+</div>
+</div>
+</body>
+</html>

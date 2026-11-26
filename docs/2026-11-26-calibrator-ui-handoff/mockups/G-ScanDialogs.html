@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>G · Scan overlays: Jobs…, Columns…, filter and empty states</title>
+<style>
+body{margin:0}
+a{color:#a4a49e}a:hover{color:#DCD7BA}
+kbd{font-family:'SF Mono',Menlo,monospace;font-size:10px;padding:0 4px;border:1px solid #54546D;border-radius:3px;background:#2A2A37;color:#DCD7BA}
+button{font:inherit;color:inherit;background:#2A2A37;border:1px solid #54546D;border-radius:4px;height:20px;padding:0 8px;white-space:nowrap}
+.num{font-family:'SF Mono',Menlo,monospace;font-size:11px;font-variant-numeric:tabular-nums;text-align:right}
+.mut{color:#a4a49e}
+.cap{font-size:11px;color:#a4a49e;letter-spacing:0.02em}
+.wn{color:#E6C384}
+.dr{color:#9CB8F0}
+.pnl{background:#1F1F28;border:1px solid #54546D;border-radius:6px;box-shadow:0 8px 24px rgba(0,0,0,0.45);display:flex;flex-direction:column;overflow:hidden}
+.row{display:flex;align-items:center;gap:8px;height:24px;padding:0 12px;white-space:nowrap}
+.cur{background:#2D4F67;box-shadow:inset 0 0 0 1px #7E9CD8}
+.ft{height:26px;box-sizing:border-box;padding:0 12px;display:flex;align-items:center;gap:12px;border-top:1px solid #363646;font-size:11px;color:#a4a49e;white-space:nowrap}
+.bx{display:inline-block;width:12px;height:12px;box-sizing:border-box;border:1px solid #a4a49e;border-radius:2px;text-align:center;line-height:10px;font-size:10px;font-weight:600}
+html{background:#16161D}</style>
+</head>
+<body>
+
+<div style="width: 1160px; height: 640px; box-sizing: border-box; background: #16161D; color: #DCD7BA; font-family: -apple-system, 'SF Pro Text', system-ui, sans-serif; font-size: 12px; display: flex; gap: 24px; padding: 24px; overflow: hidden">
+
+<div style="width: 420px; flex-shrink: 0; display: flex; flex-direction: column; gap: 8px">
+<span class="cap">Jobs… <kbd>e</kbd> · which models run, and the profile · applied live after the confirm, never drafted</span>
+<div class="pnl">
+<div style="padding: 10px 12px 8px; display: flex; flex-direction: column; gap: 2px; border-bottom: 1px solid #363646">
+<span style="font-weight: 600">Jobs on 3 underlyings</span>
+<span class="mut">DAX, CAC, SMI</span>
+</div>
+<div style="padding: 8px 0 4px; display: flex; flex-direction: column">
+<span class="cap" style="padding: 0 12px 4px">Models</span>
+<div class="row"><span class="bx" style="background: #7E9CD8; border-color: #7E9CD8; color: #16161D">✓</span><span style="width: 84px">CVI</span><span class="mut">running on all 3</span></div>
+<div class="row cur"><span class="bx" style="background: #7E9CD8; border-color: #7E9CD8; color: #16161D">✓</span><span style="width: 84px">Quartic</span><span class="dr">turns on for SMI</span><span style="flex-grow: 1"></span><span class="mut">was 2 of 3</span></div>
+<div class="row"><span class="bx" style="background: #7E9CD8; border-color: #7E9CD8; color: #16161D">✓</span><span style="width: 84px">Box / Repo</span><span class="mut">running on all 3</span></div>
+</div>
+<div style="padding: 8px 0 4px; display: flex; flex-direction: column; border-top: 1px solid #363646">
+<span class="cap" style="padding: 0 12px 4px">Profile · one per underlying</span>
+<div class="row"><span style="width: 12px; text-align: center">●</span><span>Major indices</span><span style="flex-grow: 1"></span><span class="mut">31 underlyings · all 3 are here</span></div>
+<div class="row"><span class="mut" style="width: 12px; text-align: center">○</span><span>Liquid single stocks</span><span style="flex-grow: 1"></span><span class="mut">212</span></div>
+<div class="row"><span class="mut" style="width: 12px; text-align: center">○</span><span>Russell 2000</span><span style="flex-grow: 1"></span><span class="mut">1,987</span></div>
+<div class="row"><span class="mut" style="width: 12px; text-align: center">+</span><span class="mut">New profile…</span><span style="flex-grow: 1"></span><kbd>n</kbd></div>
+</div>
+<div style="padding: 8px 12px; border-top: 1px solid #363646; display: flex; flex-direction: column; gap: 4px">
+<span class="cap">This will</span>
+<span class="dr">Start Quartic on SMI with the settings of Major indices.</span>
+<span class="mut" style="line-height: 16px">A profile change re-resolves every setting the underlying does not set itself. The dialog names how many values change before you apply.</span>
+</div>
+<div style="padding: 8px 12px; display: flex; gap: 8px; justify-content: flex-end; border-top: 1px solid #363646">
+<button type="button">Cancel <kbd>esc</kbd></button>
+<button type="button" style="background: #7E9CD8; border-color: #7E9CD8; color: #16161D; font-weight: 600">Apply 1 change…</button>
+</div>
+<div class="ft"><span><kbd>j k</kbd> move</span><span><kbd>space</kbd> toggle</span><span><kbd>r</kbd> rename profile</span><span><kbd>enter</kbd> apply…</span></div>
+</div>
+<span class="cap" style="line-height: 15px">A box reads <span class="bx">–</span> when the selection is mixed; space sets it for all. Apply opens the y/n bar naming the jobs started and stopped. With nothing changed, Apply is disabled.</span>
+</div>
+
+<div style="width: 300px; flex-shrink: 0; display: flex; flex-direction: column; gap: 8px">
+<span class="cap">Columns… <kbd>c</kbd> · show, hide, order · persisted</span>
+<div class="pnl">
+<div style="height: 30px; box-sizing: border-box; padding: 0 12px; display: flex; align-items: center; gap: 8px; border-bottom: 1px solid #363646">
+<span style="font-weight: 600">Columns</span><span style="flex-grow: 1"></span><span class="mut">14 of 22 shown</span>
+</div>
+<div style="display: flex; flex-direction: column; padding: 4px 0">
+<div class="row"><span class="mut" style="width: 12px; text-align: center">▪</span><span>Underlying</span><span style="flex-grow: 1"></span><span class="cap">frozen</span></div>
+<div class="row"><span class="bx"></span><span>Profile</span></div>
+<span class="cap" style="padding: 6px 12px 2px">Per model · CVI, Quartic, Box / Repo</span>
+<div class="row"><span class="bx" style="background: #7E9CD8; border-color: #7E9CD8; color: #16161D">✓</span><span>Status and age</span></div>
+<div class="row"><span class="bx" style="background: #7E9CD8; border-color: #7E9CD8; color: #16161D">✓</span><span>Error, bp</span></div>
+<div class="row cur"><span class="bx" style="background: #7E9CD8; border-color: #7E9CD8; color: #16161D">✓</span><span>Worst residual, bp</span><span style="flex-grow: 1"></span><span class="mut">⇅</span></div>
+<div class="row"><span class="bx"></span><span>Error change since upload</span></div>
+<div class="row"><span class="bx"></span><span>Fit duration</span></div>
+<div class="row"><span class="bx"></span><span>Draft</span></div>
+<span class="cap" style="padding: 6px 12px 2px">Per underlying</span>
+<div class="row"><span class="bx" style="background: #7E9CD8; border-color: #7E9CD8; color: #16161D">✓</span><span>Arbitrage</span></div>
+<div class="row"><span class="bx" style="background: #7E9CD8; border-color: #7E9CD8; color: #16161D">✓</span><span>Quotes</span></div>
+<div class="row"><span class="bx" style="background: #7E9CD8; border-color: #7E9CD8; color: #16161D">✓</span><span>Excluded quotes</span></div>
+<div class="row"><span class="bx" style="background: #7E9CD8; border-color: #7E9CD8; color: #16161D">✓</span><span>Held expiries</span></div>
+<div class="row"><span class="bx"></span><span>Expiries</span></div>
+<div class="row"><span class="bx" style="background: #7E9CD8; border-color: #7E9CD8; color: #16161D">✓</span><span>Updated</span></div>
+<div class="row"><span class="bx" style="background: #7E9CD8; border-color: #7E9CD8; color: #16161D">✓</span><span>Uploaded</span></div>
+<div class="row"><span class="bx" style="background: #7E9CD8; border-color: #7E9CD8; color: #16161D">✓</span><span>Attention</span><span style="flex-grow: 1"></span><span class="cap">takes spare width</span></div>
+</div>
+<div class="ft"><span><kbd>space</kbd> show</span><span><kbd>shift+j k</kbd> order</span><span><kbd>r</kbd> reset</span><span><kbd>esc</kbd></span></div>
+</div>
+<span class="cap" style="line-height: 15px">A per-model column is chosen once and repeats under each model's header. The table changes as boxes change; there is no Apply.</span>
+</div>
+
+<div style="flex-grow: 1; min-width: 0; display: flex; flex-direction: column; gap: 8px">
+<span class="cap">Filter <kbd>/</kbd> · matches name and long name, words in any order</span>
+<div class="pnl" style="box-shadow: none; border-color: #363646">
+<div style="height: 32px; box-sizing: border-box; padding: 0 12px; display: flex; align-items: center; gap: 12px; border-bottom: 1px solid #363646; white-space: nowrap">
+<span style="width: 150px; height: 20px; box-sizing: border-box; border: 1px solid #7E9CD8; border-radius: 4px; padding: 0 6px; line-height: 18px">sx<span style="color: #7E9CD8">▏</span></span>
+<span>5 of 2,230</span><span class="wn">1 needs attention</span>
+</div>
+<div class="row cur"><span style="font-weight: 600; width: 60px"><span class="wn">SX</span>5E</span><span class="mut">Euro Stoxx 50</span><span style="flex-grow: 1"></span><span class="wn">Upload held</span></div>
+<div class="row"><span style="font-weight: 600; width: 60px"><span class="wn">SX</span>7E</span><span class="mut">Euro Stoxx Banks</span></div>
+<div class="row"><span style="font-weight: 600; width: 60px"><span class="wn">SX</span>XP</span><span class="mut">Stoxx Europe 600</span></div>
+<div class="row"><span style="font-weight: 600; width: 60px"><span class="wn">SX</span>6E</span><span class="mut">Euro Stoxx Utilities</span></div>
+<div class="row"><span style="font-weight: 600; width: 60px"><span class="wn">SX</span>EP</span><span class="mut">Stoxx Europe Oil &amp; Gas</span></div>
+<div class="ft"><span><kbd>enter</kbd> keep filter, back to rows</span><span><kbd>esc</kbd> restore</span></div>
+</div>
+
+<span class="cap" style="margin-top: 8px">Attention only <kbd>a</kbd> · the filter chip stays visible until cleared</span>
+<div class="pnl" style="box-shadow: none; border-color: #363646">
+<div style="height: 32px; box-sizing: border-box; padding: 0 12px; display: flex; align-items: center; gap: 8px; white-space: nowrap">
+<span style="height: 20px; box-sizing: border-box; border: 1px solid #E6C384; border-radius: 4px; padding: 0 6px; line-height: 18px; color: #E6C384">Attention only ×</span>
+<span style="height: 20px; box-sizing: border-box; border: 1px solid #54546D; border-radius: 4px; padding: 0 6px; line-height: 18px">“sx” ×</span>
+<span>1 of 2,230</span>
+</div>
+</div>
+
+<span class="cap" style="margin-top: 8px">Nothing matches</span>
+<div class="pnl" style="box-shadow: none; border-color: #363646">
+<div style="height: 32px; box-sizing: border-box; padding: 0 12px; display: flex; align-items: center; gap: 12px; border-bottom: 1px solid #363646; white-space: nowrap">
+<span style="height: 20px; box-sizing: border-box; border: 1px solid #54546D; border-radius: 4px; padding: 0 6px; line-height: 18px">“zzq” ×</span><span class="mut">0 of 2,230</span>
+</div>
+<div style="padding: 20px 12px; display: flex; flex-direction: column; gap: 6px; align-items: center">
+<span>No underlying matches “zzq”.</span>
+<span class="mut"><kbd>esc</kbd> clears the filter</span>
+</div>
+</div>
+
+<span class="cap" style="margin-top: 8px">No jobs yet</span>
+<div class="pnl" style="box-shadow: none; border-color: #363646">
+<div style="padding: 16px 12px; display: flex; flex-direction: column; gap: 6px; align-items: center">
+<span>No jobs are running on calib-ldn-01.</span>
+<span class="mut">Select underlyings and press <kbd>e</kbd> to choose their models.</span>
+</div>
+</div>
+</div>
+</div>
+</body>
+</html>

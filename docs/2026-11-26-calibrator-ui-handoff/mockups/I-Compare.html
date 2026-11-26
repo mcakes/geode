@@ -1,0 +1,193 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>I · Cockpit comparing parameterizations: CVI with Quartic</title>
+<style>
+body{margin:0}
+a{color:#a4a49e}a:hover{color:#DCD7BA}
+kbd{font-family:'SF Mono',Menlo,monospace;font-size:10px;padding:0 4px;border:1px solid #54546D;border-radius:3px;background:#2A2A37;color:#DCD7BA}
+button{font:inherit;color:inherit;background:#2A2A37;border:1px solid #54546D;border-radius:4px;height:20px;padding:0 8px;white-space:nowrap}
+.num{font-family:'SF Mono',Menlo,monospace;font-size:11px;font-variant-numeric:tabular-nums;text-align:right}
+.mut{color:#a4a49e}
+.cap{font-size:11px;color:#a4a49e;letter-spacing:0.02em}
+.dr{color:#9CB8F0}
+.q{color:#E0A0B4}
+.row{display:flex;align-items:center;gap:8px;height:24px;padding:0 12px;white-space:nowrap}
+.bx{display:inline-block;width:12px;height:12px;box-sizing:border-box;border:1px solid #a4a49e;border-radius:2px;text-align:center;line-height:10px;font-size:10px;font-weight:600}
+html{background:#16161D}</style>
+</head>
+<body>
+
+<div style="width: 1190px; height: 640px; box-sizing: border-box; background: #1F1F28; color: #DCD7BA; font-family: -apple-system, 'SF Pro Text', system-ui, sans-serif; font-size: 12px; display: flex; flex-direction: column; overflow: hidden; position: relative">
+
+<div style="height: 34px; box-sizing: border-box; padding: 0 12px; display: flex; align-items: center; gap: 12px; border-bottom: 1px solid #363646; flex-shrink: 0; white-space: nowrap">
+<button type="button" style="font-weight: 600">SX5E ▾</button>
+<div style="display: flex; border: 1px solid #54546D; border-radius: 4px; overflow: hidden; height: 20px">
+<span style="padding: 0 10px; line-height: 20px; background: #2D4F67">CVI</span>
+<span style="padding: 0 10px; line-height: 20px; color: #a4a49e; border-left: 1px solid #54546D">Quartic</span>
+<span style="padding: 0 10px; line-height: 20px; color: #a4a49e; border-left: 1px solid #54546D">Box / Repo</span>
+</div>
+<button type="button" style="border-color: #7E9CD8">Compare · <span class="q">Quartic</span> ▾</button>
+<span class="mut">Live 14:02:09 · RMSE 31 bp</span>
+<span style="flex-grow: 1"></span>
+<span class="dr">Draft · 4 edits · trial 14:02:31 · RMSE 17 bp · no arbitrage</span>
+<button type="button" style="background: #7E9CD8; border-color: #7E9CD8; color: #16161D; font-weight: 600">Push…</button>
+</div>
+
+<div style="position: absolute; z-index: 10; left: 278px; top: 30px; width: 400px; background: #1F1F28; border: 1px solid #54546D; border-radius: 6px; box-shadow: 0 8px 24px rgba(0,0,0,0.45); display: flex; flex-direction: column; overflow: hidden">
+<span class="cap" style="padding: 8px 12px 4px">Compare with CVI · live fits only</span>
+<div class="row" style="background: #2D4F67; box-shadow: inset 0 0 0 1px #7E9CD8"><span class="bx" style="background: #7E9CD8; border-color: #7E9CD8; color: #16161D">✓</span><span class="q" style="width: 70px">Quartic</span><span class="mut">RMSE 27 bp · fitted 14:01:21, 48 s behind</span></div>
+<div class="row"><span class="bx" style="border-color: #54546D"></span><span class="mut" style="width: 70px">Box / Repo</span><span class="mut">not comparable with a vol model</span></div>
+<div style="height: 26px; box-sizing: border-box; padding: 0 12px; display: flex; align-items: center; gap: 12px; border-top: 1px solid #363646; font-size: 11px; color: #a4a49e; white-space: nowrap"><span><kbd>space</kbd> toggle</span><span><kbd>esc</kbd> done</span><span style="flex-grow: 1"></span><span>CVI stays the model you edit</span></div>
+</div>
+
+<div style="display: flex; flex-grow: 1; min-height: 0">
+<div style="width: 310px; flex-shrink: 0; border-right: 1px solid #363646; display: flex; flex-direction: column">
+<div style="padding: 8px 12px 4px; display: flex; flex-direction: column">
+<div style="display: grid; grid-template-columns: 52px 30px 34px 34px 40px minmax(0, 1fr); column-gap: 8px; height: 20px; align-items: center">
+<span class="cap">Expiry</span><span class="cap" style="text-align: right">Days</span><span class="cap" style="text-align: right">Live</span><span class="cap" style="text-align: right">Draft</span><span class="cap q" style="text-align: right">Quartic</span><span class="cap">Mode</span>
+</div>
+
+<div style="display: grid; grid-template-columns: 52px 30px 34px 34px 40px minmax(0, 1fr); column-gap: 8px; height: 22px; align-items: center; white-space: nowrap; margin: 0 -8px; padding: 0 8px; border-radius: 3px; background: transparent; box-shadow: none">
+<span>Dec26</span><span class="num mut">24</span><span class="num" style="color: #DCD7BA">9</span><span class="num dr"></span><span class="num" style="color: #DCD7BA">12</span><span class="mut">Fit</span>
+</div>
+
+<div style="display: grid; grid-template-columns: 52px 30px 34px 34px 40px minmax(0, 1fr); column-gap: 8px; height: 22px; align-items: center; white-space: nowrap; margin: 0 -8px; padding: 0 8px; border-radius: 3px; background: transparent; box-shadow: none">
+<span>Jan27</span><span class="num mut">59</span><span class="num" style="color: #DCD7BA">11</span><span class="num dr"></span><span class="num" style="color: #DCD7BA">13</span><span class="mut">Fit</span>
+</div>
+
+<div style="display: grid; grid-template-columns: 52px 30px 34px 34px 40px minmax(0, 1fr); column-gap: 8px; height: 22px; align-items: center; white-space: nowrap; margin: 0 -8px; padding: 0 8px; border-radius: 3px; background: transparent; box-shadow: none">
+<span>Feb27</span><span class="num mut">87</span><span class="num" style="color: #DCD7BA">14</span><span class="num dr"></span><span class="num" style="color: #DCD7BA">13</span><span class="mut">Fit</span>
+</div>
+
+<div style="display: grid; grid-template-columns: 52px 30px 34px 34px 40px minmax(0, 1fr); column-gap: 8px; height: 22px; align-items: center; white-space: nowrap; margin: 0 -8px; padding: 0 8px; border-radius: 3px; background: #2D4F67; box-shadow: inset 0 0 0 1px #7E9CD8">
+<span>Mar27</span><span class="num mut">115</span><span class="num" style="color: #E6C384">44</span><span class="num dr">18</span><span class="num" style="color: #DCD7BA">29</span><span class="mut">Fit</span>
+</div>
+
+<div style="display: grid; grid-template-columns: 52px 30px 34px 34px 40px minmax(0, 1fr); column-gap: 8px; height: 22px; align-items: center; white-space: nowrap; margin: 0 -8px; padding: 0 8px; border-radius: 3px; background: transparent; box-shadow: none">
+<span>Jun27</span><span class="num mut">206</span><span class="num" style="color: #E6C384">38</span><span class="num dr">21</span><span class="num" style="color: #E6C384">41</span><span class="mut">Fit</span>
+</div>
+
+<div style="display: grid; grid-template-columns: 52px 30px 34px 34px 40px minmax(0, 1fr); column-gap: 8px; height: 22px; align-items: center; white-space: nowrap; margin: 0 -8px; padding: 0 8px; border-radius: 3px; background: transparent; box-shadow: none">
+<span>Sep27</span><span class="num mut">297</span><span class="num" style="color: #DCD7BA">12</span><span class="num dr"></span><span class="num" style="color: #DCD7BA">17</span><span class="mut">Fit</span>
+</div>
+
+<div style="display: grid; grid-template-columns: 52px 30px 34px 34px 40px minmax(0, 1fr); column-gap: 8px; height: 22px; align-items: center; white-space: nowrap; margin: 0 -8px; padding: 0 8px; border-radius: 3px; background: transparent; box-shadow: none">
+<span>Dec27</span><span class="num mut">388</span><span class="num" style="color: #DCD7BA">20</span><span class="num dr"></span><span class="num" style="color: #DCD7BA">18</span><span class="mut">Fit</span>
+</div>
+
+<div style="display: grid; grid-template-columns: 52px 30px 34px 34px 40px minmax(0, 1fr); column-gap: 8px; height: 22px; align-items: center; white-space: nowrap; margin: 0 -8px; padding: 0 8px; border-radius: 3px; background: transparent; box-shadow: none">
+<span>Jun28</span><span class="num mut">570</span><span class="num" style="color: #DCD7BA">16</span><span class="num dr"></span><span class="num" style="color: #DCD7BA">21</span><span class="mut">Fit</span>
+</div>
+
+<div style="display: grid; grid-template-columns: 52px 30px 34px 34px 40px minmax(0, 1fr); column-gap: 8px; height: 22px; align-items: center; white-space: nowrap; margin: 0 -8px; padding: 0 8px; border-radius: 3px; background: transparent; box-shadow: none">
+<span>Dec28</span><span class="num mut">752</span><span class="num" style="color: #DCD7BA">13</span><span class="num dr"></span><span class="num" style="color: #DCD7BA">19</span><span class="mut">Fit</span>
+</div>
+
+<div style="display: grid; grid-template-columns: 52px 30px 34px 34px 40px minmax(0, 1fr); column-gap: 8px; height: 22px; align-items: center; white-space: nowrap; margin: 0 -8px; padding: 0 8px; border-radius: 3px; background: transparent; box-shadow: none">
+<span>Dec29</span><span class="num mut">1117</span><span class="num" style="color: #DCD7BA">18</span><span class="num dr"></span><span class="num" style="color: #DCD7BA">24</span><span class="mut">Fit</span>
+</div>
+
+<div style="display: grid; grid-template-columns: 52px 30px 34px 34px 40px minmax(0, 1fr); column-gap: 8px; height: 22px; align-items: center; white-space: nowrap; margin: 0 -8px; padding: 0 8px; border-radius: 3px; background: transparent; box-shadow: none">
+<span>Dec30</span><span class="num mut">1482</span><span class="num" style="color: #DCD7BA">22</span><span class="num dr"></span><span class="num" style="color: #DCD7BA">27</span><span class="mut">Fit</span>
+</div>
+
+<div style="display: grid; grid-template-columns: 52px 30px 34px 34px 40px minmax(0, 1fr); column-gap: 8px; height: 22px; align-items: center; white-space: nowrap; margin: 0 -8px; padding: 0 8px; border-radius: 3px; background: transparent; box-shadow: none">
+<span>Dec31</span><span class="num mut">1847</span><span class="num" style="color: #DCD7BA">19</span><span class="num dr"></span><span class="num" style="color: #E6C384">31</span><span class="mut">Fit</span>
+</div>
+
+<div style="display: grid; grid-template-columns: 52px 30px 34px 34px 40px minmax(0, 1fr); column-gap: 8px; height: 22px; align-items: center; white-space: nowrap; margin: 0 -8px; padding: 0 8px; border-radius: 3px; background: transparent; box-shadow: none">
+<span>Dec33</span><span class="num mut">2578</span><span class="num" style="color: #DCD7BA">26</span><span class="num dr"></span><span class="num" style="color: #E6C384">38</span><span class="mut">Hold</span>
+</div>
+
+<div style="display: grid; grid-template-columns: 52px 30px 34px 34px 40px minmax(0, 1fr); column-gap: 8px; height: 22px; align-items: center; white-space: nowrap; margin: 0 -8px; padding: 0 8px; border-radius: 3px; background: transparent; box-shadow: none">
+<span>Dec35</span><span class="num mut">3308</span><span class="num" style="color: #DCD7BA">24</span><span class="num dr"></span><span class="num" style="color: #E6C384">44</span><span class="mut">Fit</span>
+</div>
+
+</div>
+<span class="cap" style="padding: 8px 12px; line-height: 15px">The compared column is that model's live error on the same quotes. Its header keeps the model's hue. Mode is CVI's: mode is per model.</span>
+</div>
+
+<div style="flex-grow: 1; min-width: 0; display: flex; flex-direction: column">
+<div style="height: 28px; box-sizing: border-box; padding: 0 12px; display: flex; align-items: center; gap: 4px; border-bottom: 1px solid #363646; white-space: nowrap; flex-shrink: 0">
+<span style="padding: 0 10px; line-height: 27px; border-bottom: 2px solid #7E9CD8">Slice</span>
+<span class="mut" style="padding: 0 10px; line-height: 27px">Term</span>
+<span class="mut" style="padding: 0 10px; line-height: 27px">Arbitrage <span style="color: #E6C384">2</span></span>
+<span class="mut" style="padding: 0 10px; line-height: 27px">Metrics</span>
+<span style="flex-grow: 1"></span>
+<span style="font-size: 11px"><span class="mut">│ bid–ask</span> &nbsp;○ mid &nbsp;— CVI live &nbsp;<span class="dr">╌ CVI draft</span> &nbsp;<span class="q">— Quartic live</span></span>
+<button type="button">Differences <kbd>d</kbd></button>
+<button type="button">Moneyness ▾</button>
+</div>
+<div style="position: relative; width: 880px; height: 554px">
+<svg width="880" height="554" viewBox="0 0 880 554" style="position: absolute; left: 0; top: 0" role="img" aria-label="Mar27 implied vol by moneyness: quotes, CVI live, CVI draft and Quartic live, with residuals and differences below">
+<path d="M48 268.4H864M48 222.4H864M48 176.4H864M48 130.4H864M48 84.4H864M48 38.4H864M48.0 20V296M48.0 334V418M48.0 452V518M150.0 20V296M150.0 334V418M150.0 452V518M252.0 20V296M252.0 334V418M252.0 452V518M354.0 20V296M354.0 334V418M354.0 452V518M456.0 20V296M456.0 334V418M456.0 452V518M558.0 20V296M558.0 334V418M558.0 452V518M660.0 20V296M660.0 334V418M660.0 452V518M762.0 20V296M762.0 334V418M762.0 452V518M864.0 20V296M864.0 334V418M864.0 452V518M48 454H864M48 514H864" stroke="#2A2A37" stroke-width="1" fill="none"></path>
+<path d="M48.0 15.9V-10.3M73.5 43.6V21.1M99.0 71.5V52.2M124.5 96.6V80.2M150.0 114.9V101.0M175.5 135.3V123.6M201.0 151.6V141.7M226.5 166.1V157.9M252.0 178.7V171.9M277.5 189.7V184.1M303.0 199.0V194.3M328.5 206.3V202.5M354.0 214.1V210.8M379.5 220.6V217.9M405.0 226.8V224.4M430.5 232.6V230.3M456.0 238.3V236.1M481.5 243.6V241.3M507.0 248.3V245.8M532.5 252.4V249.7M558.0 256.6V253.5M583.5 260.4V256.9M609.0 264.0V260.0M634.5 267.6V263.0M660.0 270.6V265.4M685.5 272.8V266.8M711.0 276.7V269.9M736.5 278.8V271.2M762.0 280.3V271.7M787.5 282.0V272.5M813.0 285.6V275.1M838.5 286.3V274.8M864.0 286.3V273.7" stroke="#727169" stroke-width="1" fill="none"></path>
+<path d="M48.0 50.4L58.2 58.5L68.4 66.4L78.6 74.1L88.8 81.7L99.0 89.1L109.2 96.3L119.4 103.3L129.6 110.1L139.8 116.8L150.0 123.2L160.2 129.4L170.4 135.4L180.6 141.2L190.8 146.8L201.0 152.2L211.2 157.4L221.4 162.4L231.6 167.2L241.8 171.8L252.0 176.2L262.2 180.4L272.4 184.4L282.6 188.2L292.8 191.8L303.0 195.3L313.2 198.5L323.4 201.6L333.6 204.7L343.8 207.6L354.0 210.5L364.2 213.3L374.4 216.1L384.6 218.7L394.8 221.3L405.0 223.8L415.2 226.3L425.4 228.6L435.6 230.9L445.8 233.1L456.0 235.3L466.2 237.4L476.4 239.4L486.6 241.3L496.8 243.2L507.0 245.0L517.2 246.8L527.4 248.5L537.6 250.1L547.8 251.7L558.0 253.2L568.2 254.6L578.4 256.0L588.6 257.4L598.8 258.7L609.0 259.9L619.2 261.1L629.4 262.3L639.6 263.4L649.8 264.4L660.0 265.4L670.2 266.4L680.4 267.3L690.6 268.2L700.8 269.0L711.0 269.8L721.2 270.6L731.4 271.3L741.6 272.0L751.8 272.7L762.0 273.3L772.2 273.9L782.4 274.5L792.6 275.0L802.8 275.5L813.0 276.0L823.2 276.5L833.4 276.9L843.6 277.3L853.8 277.7L864.0 278.0" stroke="#D27E99" stroke-width="1.5" fill="none"></path>
+<path d="M48.0 28.3L58.2 39.2L68.4 49.6L78.6 59.6L88.8 69.2L99.0 78.4L109.2 87.1L119.4 95.5L129.6 103.6L139.8 111.3L150.0 118.6L160.2 125.7L170.4 132.4L180.6 138.8L190.8 145.0L201.0 150.9L211.2 156.5L221.4 161.8L231.6 166.9L241.8 171.8L252.0 176.4L262.2 180.8L272.4 185.0L282.6 189.0L292.8 192.8L303.0 196.4L313.2 199.8L323.4 203.0L333.6 206.2L343.8 209.2L354.0 212.2L364.2 215.0L374.4 217.8L384.6 220.5L394.8 223.1L405.0 225.6L415.2 228.1L425.4 230.5L435.6 232.7L445.8 235.0L456.0 237.1L466.2 239.2L476.4 241.2L486.6 243.2L496.8 245.1L507.0 246.9L517.2 248.6L527.4 250.3L537.6 252.0L547.8 253.6L558.0 255.1L568.2 256.6L578.4 258.0L588.6 259.4L598.8 260.7L609.0 262.0L619.2 263.3L629.4 264.4L639.6 265.6L649.8 266.7L660.0 267.7L670.2 268.8L680.4 269.7L690.6 270.7L700.8 271.6L711.0 272.4L721.2 273.2L731.4 274.0L741.6 274.8L751.8 275.5L762.0 276.2L772.2 276.8L782.4 277.4L792.6 278.0L802.8 278.6L813.0 279.1L823.2 279.6L833.4 280.0L843.6 280.5L853.8 280.9L864.0 281.2" stroke="#DCD7BA" stroke-width="1.5" fill="none"></path>
+<path d="M48.0 1.9L58.2 15.2L68.4 27.8L78.6 39.9L88.8 51.4L99.0 62.4L109.2 72.9L119.4 82.8L129.6 92.3L139.8 101.4L150.0 110.0L160.2 118.2L170.4 126.0L180.6 133.4L190.8 140.4L201.0 147.0L211.2 153.3L221.4 159.3L231.6 165.0L241.8 170.3L252.0 175.3L262.2 180.1L272.4 184.5L282.6 188.7L292.8 192.7L303.0 196.3L313.2 199.8L323.4 203.0L333.6 206.2L343.8 209.2L354.0 212.2L364.2 215.0L374.4 217.8L384.6 220.5L394.8 223.1L405.0 225.6L415.2 228.1L425.4 230.5L435.6 232.7L445.8 235.0L456.0 237.1L466.2 239.2L476.4 241.2L486.6 243.2L496.8 245.1L507.0 246.9L517.2 248.6L527.4 250.3L537.6 252.0L547.8 253.6L558.0 255.1L568.2 256.6L578.4 258.0L588.6 259.4L598.8 260.7L609.0 262.0L619.2 263.3L629.4 264.4L639.6 265.6L649.8 266.7L660.0 267.7L670.2 268.8L680.4 269.7L690.6 270.7L700.8 271.6L711.0 272.4L721.2 273.2L731.4 274.0L741.6 274.8L751.8 275.5L762.0 276.2L772.2 276.8L782.4 277.4L792.6 278.0L802.8 278.6L813.0 279.1L823.2 279.6L833.4 280.0L843.6 280.5L853.8 280.9L864.0 281.2" stroke="#7E9CD8" stroke-width="1.75" stroke-dasharray="6 4" fill="none"></path>
+<path d="M45.5 2.8a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0 -5 0M71.0 32.4a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0 -5 0M96.5 61.9a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0 -5 0M122.0 88.4a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0 -5 0M147.5 108.0a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0 -5 0M173.0 129.4a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0 -5 0M198.5 146.6a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0 -5 0M224.0 162.0a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0 -5 0M249.5 175.3a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0 -5 0M275.0 186.9a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0 -5 0M300.5 196.7a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0 -5 0M326.0 204.4a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0 -5 0M351.5 212.5a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0 -5 0M377.0 219.3a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0 -5 0M402.5 225.6a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0 -5 0M428.0 231.4a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0 -5 0M453.5 237.2a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0 -5 0M479.0 242.4a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0 -5 0M504.5 247.0a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0 -5 0M530.0 251.0a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0 -5 0M555.5 255.0a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0 -5 0M581.0 258.7a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0 -5 0M606.5 262.0a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0 -5 0M632.0 265.3a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0 -5 0M657.5 268.0a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0 -5 0M683.0 269.8a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0 -5 0M708.5 273.3a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0 -5 0M734.0 275.0a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0 -5 0M759.5 276.0a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0 -5 0M785.0 277.2a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0 -5 0M810.5 280.4a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0 -5 0M836.0 280.6a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0 -5 0M861.5 280.0a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0 -5 0" stroke="#DCD7BA" stroke-width="1.25" fill="#1F1F28"></path>
+<path d="M48 376H864M48 484H864" stroke="#54546D" stroke-width="1" fill="none"></path>
+<path d="M45.0 376V413.8M70.5 376V413.8M96.0 376V413.8M121.5 376V413.8M147.0 376V413.8M172.5 376V406.6M198.0 376V397.4M223.5 376V388.9M249.0 376V383.3M274.5 376V378.5M300.0 376V376.8M325.5 376V379.0M351.0 376V376.8M376.5 376V377.7M402.0 376V378.3M427.5 376V378.9M453.0 376V377.8M478.5 376V377.0M504.0 376V377.3M529.5 376V378.8M555.0 376V378.4M580.5 376V378.3M606.0 376V378.0M631.5 376V376.7M657.0 376V376.9M682.5 376V380.1M708.0 376V374.3M733.5 376V375.4M759.0 376V378.8M784.5 376V380.4M810.0 376V372.3M835.5 376V376.6M861.0 376V383.7" stroke="#a4a49e" stroke-width="2" fill="none"></path>
+<path d="M48.0 376V372.0M73.5 376V383.2M99.0 376V378.5M124.5 376V372.4M150.0 376V385.3M175.5 376V377.2M201.0 376V377.8M226.5 376V376.6M252.0 376V376.2M277.5 376V374.8M303.0 376V374.5M328.5 376V376.9M354.0 376V374.7M379.5 376V375.6M405.0 376V376.2M430.5 376V376.8M456.0 376V375.7M481.5 376V374.9M507.0 376V375.2M532.5 376V376.7M558.0 376V376.3M583.5 376V376.2M609.0 376V375.9M634.5 376V374.6M660.0 376V374.8M685.5 376V378.0M711.0 376V372.2M736.5 376V373.3M762.0 376V376.7M787.5 376V378.3M813.0 376V370.2M838.5 376V374.5M864.0 376V381.6" stroke="#7E9CD8" stroke-width="2" fill="none"></path>
+<path d="M51.0 376V413.8M76.5 376V413.8M102.0 376V413.8M127.5 376V413.8M153.0 376V413.8M178.5 376V413.8M204.0 376V401.6M229.5 376V388.8M255.0 376V380.2M280.5 376V373.2M306.0 376V369.6M331.5 376V370.3M357.0 376V367.1M382.5 376V367.5M408.0 376V367.9M433.5 376V368.5M459.0 376V367.3M484.5 376V366.5M510.0 376V366.8M535.5 376V368.1M561.0 376V367.5M586.5 376V367.1M612.0 376V366.4M637.5 376V364.6M663.0 376V364.3M688.5 376V366.9M714.0 376V360.4M739.5 376V360.9M765.0 376V363.7M790.5 376V364.7M816.0 376V356.1M841.5 376V360.0M867.0 376V366.9" stroke="#D27E99" stroke-width="2" fill="none"></path>
+<path d="M48.0 451.0L58.2 451.0L68.4 451.0L78.6 451.0L88.8 451.0L99.0 451.0L109.2 451.0L119.4 451.0L129.6 451.0L139.8 451.7L150.0 455.8L160.2 459.5L170.4 463.0L180.6 466.1L190.8 468.9L201.0 471.5L211.2 473.8L221.4 475.8L231.6 477.6L241.8 479.2L252.0 480.5L262.2 481.6L272.4 482.5L282.6 483.1L292.8 483.6L303.0 483.9L313.2 484.0L323.4 484.0L333.6 484.0L343.8 484.0L354.0 484.0L364.2 484.0L374.4 484.0L384.6 484.0L394.8 484.0L405.0 484.0L415.2 484.0L425.4 484.0L435.6 484.0L445.8 484.0L456.0 484.0L466.2 484.0L476.4 484.0L486.6 484.0L496.8 484.0L507.0 484.0L517.2 484.0L527.4 484.0L537.6 484.0L547.8 484.0L558.0 484.0L568.2 484.0L578.4 484.0L588.6 484.0L598.8 484.0L609.0 484.0L619.2 484.0L629.4 484.0L639.6 484.0L649.8 484.0L660.0 484.0L670.2 484.0L680.4 484.0L690.6 484.0L700.8 484.0L711.0 484.0L721.2 484.0L731.4 484.0L741.6 484.0L751.8 484.0L762.0 484.0L772.2 484.0L782.4 484.0L792.6 484.0L802.8 484.0L813.0 484.0L823.2 484.0L833.4 484.0L843.6 484.0L853.8 484.0L864.0 484.0" stroke="#7E9CD8" stroke-width="1.75" stroke-dasharray="6 4" fill="none"></path>
+<path d="M48.0 517.0L58.2 517.0L68.4 517.0L78.6 517.0L88.8 517.0L99.0 517.0L109.2 513.8L119.4 509.3L129.6 505.3L139.8 501.9L150.0 498.8L160.2 496.1L170.4 493.8L180.6 491.8L190.8 490.0L201.0 488.5L211.2 487.1L221.4 486.0L231.6 485.0L241.8 484.1L252.0 483.3L262.2 482.6L272.4 482.0L282.6 481.4L292.8 480.9L303.0 480.4L313.2 479.9L323.4 479.5L333.6 479.1L343.8 478.8L354.0 478.6L364.2 478.4L374.4 478.3L384.6 478.2L394.8 478.1L405.0 478.1L415.2 478.0L425.4 478.0L435.6 478.0L445.8 478.0L456.0 478.0L466.2 478.0L476.4 478.0L486.6 478.0L496.8 478.0L507.0 478.0L517.2 477.9L527.4 477.9L537.6 477.8L547.8 477.8L558.0 477.7L568.2 477.6L578.4 477.5L588.6 477.4L598.8 477.3L609.0 477.2L619.2 477.1L629.4 476.9L639.6 476.8L649.8 476.6L660.0 476.4L670.2 476.3L680.4 476.1L690.6 475.9L700.8 475.7L711.0 475.6L721.2 475.4L731.4 475.2L741.6 475.0L751.8 474.8L762.0 474.7L772.2 474.5L782.4 474.4L792.6 474.2L802.8 474.1L813.0 473.9L823.2 473.8L833.4 473.7L843.6 473.7L853.8 473.6L864.0 473.5" stroke="#D27E99" stroke-width="1.5" fill="none"></path>
+</svg>
+
+<span class="num mut" style="position: absolute; left: 0; width: 40px; top: 261px">15</span>
+
+<span class="num mut" style="position: absolute; left: 0; width: 40px; top: 215px">20</span>
+
+<span class="num mut" style="position: absolute; left: 0; width: 40px; top: 169px">25</span>
+
+<span class="num mut" style="position: absolute; left: 0; width: 40px; top: 123px">30</span>
+
+<span class="num mut" style="position: absolute; left: 0; width: 40px; top: 77px">35</span>
+
+<span class="num mut" style="position: absolute; left: 0; width: 40px; top: 31px">40</span>
+
+
+<span class="num mut" style="position: absolute; top: 534px; width: 40px; text-align: center; left: 28px">60%</span>
+
+<span class="num mut" style="position: absolute; top: 534px; width: 40px; text-align: center; left: 130px">70%</span>
+
+<span class="num mut" style="position: absolute; top: 534px; width: 40px; text-align: center; left: 232px">80%</span>
+
+<span class="num mut" style="position: absolute; top: 534px; width: 40px; text-align: center; left: 334px">90%</span>
+
+<span class="num mut" style="position: absolute; top: 534px; width: 40px; text-align: center; left: 436px">100%</span>
+
+<span class="num mut" style="position: absolute; top: 534px; width: 40px; text-align: center; left: 538px">110%</span>
+
+<span class="num mut" style="position: absolute; top: 534px; width: 40px; text-align: center; left: 640px">120%</span>
+
+<span class="num mut" style="position: absolute; top: 534px; width: 40px; text-align: center; left: 742px">130%</span>
+
+<span class="num mut" style="position: absolute; top: 534px; width: 40px; text-align: center; left: 844px">140%</span>
+
+<span class="cap" style="position: absolute; left: 48px; top: 6px">Implied vol, % · Mar27 · 115 d</span>
+<span class="q" style="position: absolute; left: 760px; top: 255px; font-size: 11px">Quartic</span>
+<span class="cap" style="position: absolute; left: 48px; top: 312px">Residual, fit − mid, bp &nbsp;▮ CVI live &nbsp;<span class="dr">▮ CVI draft</span> &nbsp;<span class="q">▮ Quartic</span></span>
+<span class="num mut" style="position: absolute; left: 0; width: 40px; top: 369px">0</span>
+<span class="cap" style="position: absolute; left: 48px; top: 430px">Difference from CVI live, vol pts · what <kbd>d</kbd> puts in the main chart</span>
+<span class="num mut" style="position: absolute; left: 0; width: 40px; top: 477px">0</span>
+<span class="num mut" style="position: absolute; left: 0; width: 40px; top: 447px">+1</span>
+<span class="num mut" style="position: absolute; left: 0; width: 40px; top: 507px">−1</span>
+</div>
+</div>
+</div>
+
+<div style="height: 24px; box-sizing: border-box; padding: 0 12px; display: flex; align-items: center; gap: 14px; border-top: 1px solid #363646; font-size: 11px; color: #a4a49e; white-space: nowrap; flex-shrink: 0">
+<span><kbd>c</kbd> compare…</span>
+<span><kbd>d</kbd> differences</span>
+<span><kbd>h l</kbd> quote cursor</span>
+<span><kbd>x</kbd> exclude quote</span>
+<span><kbd>v</kbd> residuals</span>
+<span style="flex-grow: 1"></span>
+<span style="color: #DCD7BA">70% · mid 27.41 · CVI 26.83 · draft 27.38 · <span class="q">Quartic 27.02</span></span>
+</div>
+</div>
+</body>
+</html>
